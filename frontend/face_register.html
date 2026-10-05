@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AURA | Face Registration</title>
+
+    <link rel="stylesheet" href="css/face-register.css">
+</head>
+
+<body>
+
+<div class="page">
+
+    <div class="face-card">
+
+        <div class="brand">
+            AURA
+        </div>
+
+        <h1>Register your face</h1>
+
+        <p class="intro">
+            Look directly at the camera and position your face
+            inside the frame.
+        </p>
+
+
+        <!-- CAMERA -->
+
+        <div class="camera-container">
+
+            <video
+                id="camera"
+                autoplay
+                playsinline
+                muted
+            ></video>
+
+            <div class="face-frame"></div>
+
+        </div>
+
+
+        <div
+            id="cameraStatus"
+            class="camera-status"
+        >
+            Starting camera...
+        </div>
+
+
+        <p
+            id="faceMessage"
+            class="message"
+        >
+            Please allow camera access when Safari asks.
+        </p>
+
+
+        <!-- SCAN -->
+
+        <button
+            type="button"
+            id="startScan"
+            class="scan-button"
+            disabled
+        >
+            Register Face
+        </button>
+
+
+        <!-- BACK -->
+
+        <button
+            type="button"
+            id="backButton"
+            class="back-button"
+        >
+            Back to Registration
+        </button>
+
+
+        <div class="security-note">
+
+            <span>⌁</span>
+
+            <p>
+                Your face data is used only for
+                AURA authentication.
+            </p>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script src="js/face-register.js"></script>
+
+</body>
+</html>

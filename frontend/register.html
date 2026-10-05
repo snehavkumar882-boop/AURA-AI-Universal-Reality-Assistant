@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AURA — Create Account</title>
+
+    <link rel="stylesheet" href="css/register.css">
+</head>
+
+<body>
+
+<main class="page">
+
+    <section class="register-card">
+
+        <!-- BACK -->
+        <button
+            type="button"
+            class="back-button"
+            id="backButton"
+        >
+            ← Back to Login
+        </button>
+
+
+        <!-- BRAND -->
+        <div class="brand">
+            <div class="brand-mark">A</div>
+            <span>AURA</span>
+        </div>
+
+
+        <!-- HEADING -->
+        <div class="heading">
+
+            <p class="eyebrow">NEW ACCOUNT</p>
+
+            <h1>Create your account</h1>
+
+            <p class="subtitle">
+                Set up your secure AURA profile.
+            </p>
+
+        </div>
+
+
+        <!-- REGISTRATION FORM -->
+        <form id="registerForm">
+
+            <!-- FULL NAME -->
+            <div class="field">
+
+                <label for="fullName">
+                    Full Name
+                </label>
+
+                <input
+                    type="text"
+                    id="fullName"
+                    name="fullName"
+                    placeholder="Enter your full name"
+                    autocomplete="name"
+                    required
+                >
+
+            </div>
+
+
+            <!-- USER ID -->
+            <div class="field">
+
+                <label for="username">
+                    User ID
+                </label>
+
+                <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    placeholder="Choose your User ID"
+                    autocomplete="username"
+                    required
+                >
+
+            </div>
+
+
+            <!-- EMAIL -->
+            <div class="field">
+
+                <label for="email">
+                    Email Address
+                </label>
+
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="Enter your email address"
+                    autocomplete="email"
+                    required
+                >
+
+            </div>
+
+
+            <!-- PASSWORD -->
+            <div class="field">
+
+                <label for="password">
+                    Password
+                </label>
+
+                <div class="password-wrapper">
+
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Create a password"
+                        autocomplete="new-password"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="show-button"
+                        id="showPassword"
+                    >
+                        Show
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <!-- CONFIRM PASSWORD -->
+            <div class="field">
+
+                <label for="confirmPassword">
+                    Confirm Password
+                </label>
+
+                <div class="password-wrapper">
+
+                    <input
+                        type="password"
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        placeholder="Confirm your password"
+                        autocomplete="new-password"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="show-button"
+                        id="showConfirmPassword"
+                    >
+                        Show
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <!-- PHONE -->
+            <div class="field">
+
+                <label for="phone">
+                    Phone Number
+                </label>
+
+                <input
+                    type="tel"
+                    id="phone"
+                    name="phone"
+                    placeholder="Enter your phone number"
+                    autocomplete="tel"
+                    required
+                >
+
+            </div>
+
+
+            <!-- PROFILE PICTURE -->
+            <div class="field">
+
+                <label for="profilePicture">
+                    Profile Picture
+                </label>
+
+                <div class="profile-upload">
+
+                    <div
+                        class="profile-preview"
+                        id="profilePreview"
+                    >
+                        <span>+</span>
+                    </div>
+
+                    <div class="upload-content">
+
+                        <input
+                            type="file"
+                            id="profilePicture"
+                            name="profilePicture"
+                            accept="image/*"
+                        >
+
+                        <p>
+                            Choose a profile picture
+                        </p>
+
+                        <small>
+                            JPG, PNG or WEBP
+                        </small>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- MESSAGE -->
+            <p
+                id="registerMessage"
+                class="message"
+            ></p>
+
+
+            <!-- CREATE ACCOUNT -->
+            <button
+                type="submit"
+                class="primary-button"
+                id="registerButton"
+            >
+                Create Account
+            </button>
+
+        </form>
+
+
+        <!-- FACE ID -->
+        <div class="face-section">
+
+            <div class="face-number">
+                02
+            </div>
+
+            <div>
+
+                <h2>Face ID Registration</h2>
+
+                <p>
+                    After creating your account, AURA will guide
+                    you through a secure face registration step.
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <!-- LOGIN -->
+        <div class="login-link">
+
+            <span>Already have an account?</span>
+
+            <button
+                type="button"
+                id="loginButton"
+            >
+                Login
+            </button>
+
+        </div>
+
+
+        <!-- SECURITY -->
+        <p class="security-note">
+            Your information is securely stored by AURA.
+        </p>
+
+    </section>
+
+</main>
+
+
+<script src="js/register.js"></script>
+
+</body>
+</html>

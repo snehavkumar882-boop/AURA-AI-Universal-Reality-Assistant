@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>AURA | Dashboard</title>
+
+    <link
+        rel="stylesheet"
+        href="./css/dashboard.css"
+    >
+</head>
+
+<body>
+
+    <!-- =====================================================
+         SIDEBAR
+    ====================================================== -->
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-mark">A</div>
+
+            <div>
+                <h1>AURA</h1>
+                <span>AI SAFETY SYSTEM</span>
+            </div>
+        </div>
+
+
+        <nav class="navigation">
+
+            <button class="nav-item active">
+                <span class="nav-icon">⌂</span>
+                <span>Dashboard</span>
+            </button>
+
+            <button class="nav-item">
+                <span class="nav-icon">◉</span>
+                <span>Live Detection</span>
+            </button>
+
+            <button class="nav-item">
+                <span class="nav-icon">◌</span>
+                <span>Safety Events</span>
+            </button>
+
+            <button class="nav-item">
+                <span class="nav-icon">♧</span>
+                <span>Accessibility</span>
+            </button>
+
+            <button class="nav-item">
+                <span class="nav-icon">⚙</span>
+                <span>Settings</span>
+            </button>
+
+        </nav>
+
+
+        <div class="sidebar-bottom">
+
+            <div class="system-status">
+
+                <span class="status-dot"></span>
+
+                <div>
+                    <strong>System Online</strong>
+                    <small>AURA is ready</small>
+                </div>
+
+            </div>
+
+
+            <button
+                class="logout-button"
+                id="logoutButton"
+            >
+                <span>↪</span>
+                Logout
+            </button>
+
+        </div>
+
+    </aside>
+
+
+    <!-- =====================================================
+         MAIN CONTENT
+    ====================================================== -->
+
+    <main class="main-content">
+
+
+        <!-- TOP BAR -->
+
+        <header class="topbar">
+
+            <div class="mobile-brand">
+                <strong>AURA</strong>
+            </div>
+
+
+            <div class="topbar-right">
+
+                <button
+                    class="notification-button"
+                    id="notificationButton"
+                    aria-label="Notifications"
+                >
+                    ♢
+
+                    <span class="notification-dot"></span>
+                </button>
+
+
+                <div class="profile">
+
+                    <div
+                        class="profile-picture"
+                        id="profilePicture"
+                    >
+                        SV
+                    </div>
+
+                    <div class="profile-info">
+
+                        <strong id="userName">
+                            Welcome
+                        </strong>
+
+                        <span id="userUsername">
+                            User
+                        </span>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- =================================================
+             DASHBOARD
+        ================================================== -->
+
+        <section class="dashboard">
+
+
+            <!-- WELCOME -->
+
+            <div class="welcome-section">
+
+                <div>
+
+                    <p class="eyebrow">
+                        AURA DASHBOARD
+                    </p>
+
+                    <h2>
+                        Welcome back,
+                        <span id="welcomeName">
+                            User
+                        </span>.
+                    </h2>
+
+                    <p class="welcome-description">
+                        Your intelligent safety and accessibility
+                        assistant is ready.
+                    </p>
+
+                </div>
+
+
+                <div class="date-card">
+
+                    <span>Today</span>
+
+                    <strong id="currentDate">
+                        —
+                    </strong>
+
+                </div>
+
+            </div>
+
+
+            <!-- =================================================
+                 QUICK STATUS CARDS
+            ================================================== -->
+
+            <div class="status-grid">
+
+
+                <div class="status-card">
+
+                    <div class="status-card-top">
+
+                        <span class="card-label">
+                            AURA STATUS
+                        </span>
+
+                        <span class="live-badge">
+                            LIVE
+                        </span>
+
+                    </div>
+
+                    <div class="status-value">
+                        Online
+                    </div>
+
+                    <p>
+                        All core systems are operational.
+                    </p>
+
+                </div>
+
+
+                <div class="status-card">
+
+                    <div class="status-card-top">
+
+                        <span class="card-label">
+                            FACE ID
+                        </span>
+
+                        <span class="check-badge">
+                            ✓
+                        </span>
+
+                    </div>
+
+                    <div class="status-value">
+                        Enabled
+                    </div>
+
+                    <p>
+                        Face authentication is configured.
+                    </p>
+
+                </div>
+
+
+                <div class="status-card">
+
+                    <div class="status-card-top">
+
+                        <span class="card-label">
+                            AI DETECTION
+                        </span>
+
+                        <span class="check-badge">
+                            ✓
+                        </span>
+
+                    </div>
+
+                    <div class="status-value">
+                        Ready
+                    </div>
+
+                    <p>
+                        Computer vision is ready to start.
+                    </p>
+
+                </div>
+
+
+            </div>
+
+
+            <!-- =================================================
+                 MAIN DASHBOARD GRID
+            ================================================== -->
+
+            <div class="dashboard-grid">
+
+
+                <!-- LIVE CAMERA -->
+
+                <section class="panel camera-panel">
+
+                    <div class="panel-header">
+
+                        <div>
+
+                            <span class="panel-eyebrow">
+                                COMPUTER VISION
+                            </span>
+
+                            <h3>
+                                Live Detection
+                            </h3>
+
+                        </div>
+
+                        <span class="camera-status">
+
+                            <span class="status-dot"></span>
+
+                            Camera Ready
+
+                        </span>
+
+                    </div>
+
+
+                    <div class="camera-placeholder">
+
+                        <div class="camera-icon">
+                            ◉
+                        </div>
+
+                        <h4>
+                            Live camera detection
+                        </h4>
+
+                        <p>
+                            Start the camera to allow AURA
+                            to analyze the surrounding environment.
+                        </p>
+
+                        <button
+                            class="primary-button"
+                            id="startCameraButton"
+                        >
+                            Start Camera
+                        </button>
+
+                    </div>
+
+                </section>
+
+
+                <!-- SAFETY -->
+
+                <section class="panel safety-panel">
+
+                    <div class="panel-header">
+
+                        <div>
+
+                            <span class="panel-eyebrow">
+                                SAFETY MONITOR
+                            </span>
+
+                            <h3>
+                                Current Safety
+                            </h3>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="safety-circle">
+
+                        <div>
+
+                            <strong>
+                                SAFE
+                            </strong>
+
+                            <span>
+                                No active threats
+                            </span>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="safety-details">
+
+                        <div class="detail-row">
+
+                            <span>
+                                Environment
+                            </span>
+
+                            <strong>
+                                Stable
+                            </strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>
+                                Active Alerts
+                            </span>
+
+                            <strong>
+                                0
+                            </strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>
+                                Detection
+                            </span>
+
+                            <strong>
+                                Standby
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <!-- RECENT EVENTS -->
+
+                <section class="panel events-panel">
+
+                    <div class="panel-header">
+
+                        <div>
+
+                            <span class="panel-eyebrow">
+                                ACTIVITY
+                            </span>
+
+                            <h3>
+                                Recent Events
+                            </h3>
+
+                        </div>
+
+                        <button class="text-button">
+                            View all
+                        </button>
+
+                    </div>
+
+
+                    <div
+                        class="empty-events"
+                        id="eventsContainer"
+                    >
+
+                        <div class="empty-icon">
+                            ◌
+                        </div>
+
+                        <h4>
+                            No safety events
+                        </h4>
+
+                        <p>
+                            Detected events will appear here.
+                        </p>
+
+                    </div>
+
+                </section>
+
+
+                <!-- ACCESSIBILITY -->
+
+                <section class="panel accessibility-panel">
+
+                    <div class="panel-header">
+
+                        <div>
+
+                            <span class="panel-eyebrow">
+                                ACCESSIBILITY
+                            </span>
+
+                            <h3>
+                                AURA Tools
+                            </h3>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="tool-list">
+
+
+                        <button class="tool-item">
+
+                            <div class="tool-icon">
+                                ◉
+                            </div>
+
+                            <div>
+
+                                <strong>
+                                    Sign Language
+                                </strong>
+
+                                <span>
+                                    Recognition
+                                </span>
+
+                            </div>
+
+                            <span class="tool-arrow">
+                                →
+                            </span>
+
+                        </button>
+
+
+                        <button class="tool-item">
+
+                            <div class="tool-icon">
+                                ◇
+                            </div>
+
+                            <div>
+
+                                <strong>
+                                    Speech
+                                </strong>
+
+                                <span>
+                                    Speech-to-text
+                                </span>
+
+                            </div>
+
+                            <span class="tool-arrow">
+                                →
+                            </span>
+
+                        </button>
+
+
+                        <button class="tool-item">
+
+                            <div class="tool-icon">
+                                ♫
+                            </div>
+
+                            <div>
+
+                                <strong>
+                                    Audio Alerts
+                                </strong>
+
+                                <span>
+                                    Voice notifications
+                                </span>
+
+                            </div>
+
+                            <span class="tool-arrow">
+                                →
+                            </span>
+
+                        </button>
+
+
+                    </div>
+
+                </section>
+
+
+            </div>
+
+
+            <!-- FOOTER -->
+
+            <footer class="dashboard-footer">
+
+                <span>
+                    AURA — AI Universal Reality Assistant
+                </span>
+
+                <span>
+                    v1.0
+                </span>
+
+            </footer>
+
+
+        </section>
+
+    </main>
+
+
+    <script src="./js/dashboard.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AURA — Face Login</title>
+
+    <link rel="stylesheet" href="css/face-login.css">
+</head>
+
+<body>
+
+    <main class="page">
+
+        <section class="face-card">
+
+            <!-- BRAND -->
+            <div class="brand">
+                <div class="brand-mark">A</div>
+                <span>AURA</span>
+            </div>
+
+
+            <!-- HEADING -->
+            <div class="heading">
+
+                <p class="eyebrow">SECURE ACCESS</p>
+
+                <h1>Login with Face ID</h1>
+
+                <p class="subtitle">
+                    Look directly at the camera to securely access your AURA account.
+                </p>
+
+            </div>
+
+
+            <!-- CAMERA -->
+            <div class="camera-container">
+
+                <video
+                    id="camera"
+                    autoplay
+                    playsinline
+                    muted
+                ></video>
+
+                <div class="face-guide">
+
+                    <div class="corner top-left"></div>
+                    <div class="corner top-right"></div>
+                    <div class="corner bottom-left"></div>
+                    <div class="corner bottom-right"></div>
+
+                </div>
+
+                <div class="scan-line" id="scanLine"></div>
+
+            </div>
+
+
+            <!-- CAMERA STATUS -->
+            <div class="camera-status" id="cameraStatus">
+                Starting camera...
+            </div>
+
+
+            <!-- MESSAGE -->
+            <p id="faceMessage" class="message"></p>
+
+
+            <!-- SCAN BUTTON -->
+            <button
+                type="button"
+                class="primary-button"
+                id="startScan"
+                disabled
+            >
+                Scan Face
+            </button>
+
+
+            <!-- BACK -->
+            <button
+                type="button"
+                class="back-button"
+                id="backButton"
+            >
+                ← Back to Login
+            </button>
+
+
+            <!-- SECURITY NOTE -->
+            <p class="security-note">
+                Your face data is used only for secure AURA authentication.
+            </p>
+
+        </section>
+
+    </main>
+
+
+    <script src="js/face-login.js"></script>
+
+</body>
+</html>

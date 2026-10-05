@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment
+ac/
+.venv/
+venv/
+env/
+
+# macOS
+.DS_Store
+
+# Test/cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs/runtime state
+logs/
+*.log
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Model files
+*.pt
+*.pth
+*.onnx
+*.pkl
+
+# Secrets/environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+
+# Local backup / experimental files
+*.save
+bus.jpg
+depth_yolo_test.py

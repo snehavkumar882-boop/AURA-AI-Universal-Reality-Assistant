@@ -1,0 +1,533 @@
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --brown-dark: #3b2419;
+    --brown: #6b4632;
+    --brown-light: #9a7762;
+    --cream: #f7f3ed;
+    --white: #ffffff;
+    --border: #ded5cc;
+    --muted: #8a8179;
+}
+
+body {
+    margin: 0;
+
+    min-height: 100vh;
+
+    font-family:
+        Georgia,
+        "Times New Roman",
+        serif;
+
+    background: var(--cream);
+
+    color: var(--brown-dark);
+}
+
+
+.page {
+    min-height: 100vh;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    padding: 50px 20px;
+}
+
+
+.register-card {
+    width: 100%;
+
+    max-width: 620px;
+
+    background: var(--white);
+
+    padding: 52px 58px;
+
+    border-radius: 4px;
+
+    box-shadow:
+        0 18px 55px rgba(59, 36, 25, 0.10);
+}
+
+
+/* BRAND */
+
+.brand {
+    text-align: center;
+
+    font-family:
+        Georgia,
+        "Times New Roman",
+        serif;
+
+    font-size: 20px;
+
+    font-weight: bold;
+
+    letter-spacing: 7px;
+
+    color: var(--brown);
+
+    margin-bottom: 26px;
+}
+
+
+h1 {
+    margin: 0;
+
+    text-align: center;
+
+    font-size: 42px;
+
+    font-weight: 500;
+
+    letter-spacing: -1px;
+
+    color: var(--brown-dark);
+}
+
+
+.intro {
+    text-align: center;
+
+    margin: 12px 0 40px;
+
+    color: var(--muted);
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 14px;
+}
+
+
+/* FORM */
+
+.field {
+    margin-bottom: 23px;
+}
+
+
+.field label {
+    display: block;
+
+    margin-bottom: 8px;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    color: var(--brown-dark);
+}
+
+
+.field input {
+    width: 100%;
+
+    height: 52px;
+
+    padding: 0 17px;
+
+    border: 1px solid var(--border);
+
+    border-radius: 2px;
+
+    background: #fff;
+
+    color: var(--brown-dark);
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 14px;
+
+    outline: none;
+
+    transition: 0.2s;
+}
+
+
+.field input::placeholder {
+    color: #aaa19a;
+}
+
+
+.field input:focus {
+    border-color: var(--brown);
+
+    box-shadow:
+        0 0 0 2px rgba(107, 70, 50, 0.08);
+}
+
+
+/* PASSWORD */
+
+.password-box {
+    position: relative;
+}
+
+
+.password-box input {
+    padding-right: 70px;
+}
+
+
+.show-button {
+    position: absolute;
+
+    right: 14px;
+
+    top: 50%;
+
+    transform: translateY(-50%);
+
+    width: auto;
+
+    padding: 4px;
+
+    border: none;
+
+    background: transparent;
+
+    color: var(--brown);
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 12px;
+
+    cursor: pointer;
+}
+
+
+/* PROFILE */
+
+.profile-upload {
+    display: flex;
+
+    align-items: center;
+
+    gap: 20px;
+
+    padding: 18px;
+
+    border: 1px solid var(--border);
+
+    background: #fcfaf7;
+}
+
+
+.profile-preview {
+    width: 78px;
+
+    height: 78px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    overflow: hidden;
+
+    background: #eee7df;
+
+    color: var(--brown);
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 30px;
+}
+
+
+.profile-preview img {
+    width: 100%;
+
+    height: 100%;
+
+    object-fit: cover;
+}
+
+
+.profile-info p {
+    margin: 0 0 5px;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    color: var(--brown-dark);
+}
+
+
+.profile-info small {
+    display: block;
+
+    margin-bottom: 10px;
+
+    color: var(--muted);
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 11px;
+}
+
+
+.choose-button {
+    display: inline-block;
+
+    padding: 8px 13px;
+
+    border: 1px solid var(--brown);
+
+    color: var(--brown);
+
+    background: white;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 12px;
+
+    cursor: pointer;
+}
+
+
+/* FACE ID */
+
+.face-section {
+    display: flex;
+
+    align-items: center;
+
+    gap: 18px;
+
+    margin: 30px 0;
+
+    padding: 20px;
+
+    border: 1px solid #d9cec4;
+
+    background: #f8f4ef;
+}
+
+
+.face-icon {
+    width: 48px;
+
+    height: 48px;
+
+    flex-shrink: 0;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: var(--brown);
+
+    color: white;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 22px;
+}
+
+
+.face-content h3 {
+    margin: 0 0 5px;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 15px;
+
+    color: var(--brown-dark);
+}
+
+
+.face-content p {
+    margin: 0;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 12px;
+
+    line-height: 1.5;
+
+    color: var(--muted);
+}
+
+
+/* MESSAGE */
+
+.message {
+    min-height: 20px;
+
+    margin: 15px 0;
+
+    text-align: center;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 13px;
+}
+
+
+.message.error {
+    color: #a13c32;
+}
+
+
+.message.success {
+    color: #496b42;
+}
+
+
+/* CREATE BUTTON */
+
+.create-button {
+    width: 100%;
+
+    height: 54px;
+
+    border: none;
+
+    border-radius: 2px;
+
+    background: var(--brown-dark);
+
+    color: white;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    letter-spacing: 0.5px;
+
+    cursor: pointer;
+
+    transition: 0.2s;
+}
+
+
+.create-button:hover {
+    background: var(--brown);
+}
+
+
+.create-button:disabled {
+    opacity: 0.55;
+
+    cursor: not-allowed;
+}
+
+
+/* LOGIN */
+
+.login-link {
+    margin-top: 25px;
+
+    text-align: center;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    font-size: 13px;
+
+    color: var(--muted);
+}
+
+
+.login-link button {
+    border: none;
+
+    padding: 0;
+
+    background: transparent;
+
+    color: var(--brown);
+
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+
+    .page {
+        padding: 20px 12px;
+    }
+
+    .register-card {
+        padding: 35px 25px;
+    }
+
+    h1 {
+        font-size: 32px;
+    }
+
+    .profile-upload {
+        align-items: flex-start;
+    }
+
+}
