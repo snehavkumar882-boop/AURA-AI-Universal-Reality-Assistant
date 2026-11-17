@@ -1,8 +1,17 @@
 import time
+import json
+import os
+import threading
 
-from .detector import ObjectDetector
-from .tracker import ObjectTracker
-from .depth import DepthEstimator
+from .config import (
+    STATE_FILE,
+    EVENT_LOG_FILE,
+    DETECTION_CONFIDENCE,
+    DEPTH_MODEL_NAME
+)
+from .detector import RFDETRDetector
+from .tracker import ByteTrackManager
+from .depth import MetricDepthEstimator
 from .movement import MovementAnalyzer
 from .position import PositionAnalyzer
 from .risk_engine import RiskEngine
@@ -17,414 +26,217 @@ class AuraPipeline:
     ----
     Camera Frame
           ↓
-    YOLO Detection
+    RF-DETR Small Detection
           ↓
-    Object Tracking
+    ByteTrack Object Tracking
           ↓
-    Depth Estimation
+    Metric Depth Estimation (Depth Anything V2)
           ↓
-    Movement Analysis
+    Movement Analysis (Approach/Departure Trends)
           ↓
-    Position Analysis
+    Spatial Position Analysis (Left/Center/Right)
           ↓
-    ML Risk Prediction
+    Deterministic Risk Classification (LOW/CAUTION/DANGER)
           ↓
-    Event Engine
+    Event Engine (Alert Generation & Deduplication)
           ↓
-    Processed Object State
+    JSON State & Event Reporting (Dashboard API / Logs)
     """
 
     def __init__(
         self,
-        yolo_model="yolo11n.pt",
-        risk_model="aura_risk_model.pkl",
-        depth_model="depth-anything/Depth-Anything-V2-Small-hf",
+        detector=None,
+        tracker=None,
+        depth=None,
+        movement=None,
+        position=None,
+        risk=None,
+        events=None,
+        state_file=STATE_FILE,
+        event_log_file=EVENT_LOG_FILE,
+        confidence=DETECTION_CONFIDENCE
     ):
-
         print("=" * 60)
-        print("Initializing AURA Pipeline...")
+        print("Initializing AURA Intelligence Pipeline...")
         print("=" * 60)
 
-        # =================================================
-        # YOLO DETECTOR
-        # =================================================
+        self.detector = detector if detector is not None else RFDETRDetector(confidence=confidence)
+        self.tracker = tracker if tracker is not None else ByteTrackManager()
+        self.depth = depth if depth is not None else MetricDepthEstimator(model_name=DEPTH_MODEL_NAME)
+        self.movement = movement if movement is not None else MovementAnalyzer()
+        self.position = position if position is not None else PositionAnalyzer()
+        self.risk = risk if risk is not None else RiskEngine()
+        self.events = events if events is not None else CoreEventEngine(log_file=event_log_file)
 
-        self.detector = ObjectDetector(
-            model_path=yolo_model,
-            confidence=0.70
-        )
-
-        # =================================================
-        # OBJECT TRACKER
-        # =================================================
-
-        self.tracker = ObjectTracker()
-
-        # =================================================
-        # DEPTH ESTIMATOR
-        # =================================================
-
-        self.depth = DepthEstimator(
-            model_name=depth_model,
-            history_size=9
-        )
-
-        # =================================================
-        # MOVEMENT ANALYZER
-        # =================================================
-
-        self.movement = MovementAnalyzer(
-            history_size=9,
-            movement_threshold=6.0,
-            confirmations=2
-        )
-
-        # =================================================
-        # POSITION ANALYZER
-        # =================================================
-
-        self.position = PositionAnalyzer(
-            left_ratio=0.35,
-            right_ratio=0.65
-        )
-
-        # =================================================
-        # ML RISK ENGINE
-        # =================================================
-
-        self.risk = RiskEngine(
-            model_path=risk_model
-        )
-
-        # =================================================
-        # EVENT ENGINE
-        # =================================================
-
-        self.events = CoreEventEngine(
-            cooldown=5,
-            reset_confirmations=5
-        )
-
-        # =================================================
-        # PIPELINE STATE
-        # =================================================
+        self.state_file = state_file
+        self.event_log_file = event_log_file
 
         self.frame_count = 0
-
-        self.last_process_time = time.time()
+        self.status = "ONLINE"
+        self.latest_objects = []
 
         print("AURA Pipeline Ready.")
         print("=" * 60)
 
-    # =====================================================
-    # PROCESS ONE FRAME
-    # =====================================================
-
-    def process_frame(
-        self,
-        frame,
-        calculate_depth=True
-    ):
+    def process_frame(self, frame_bgr, calculate_depth=True):
         """
-        Process one camera frame through the
-        complete AURA intelligence pipeline.
+        Process one OpenCV BGR camera frame through the full pipeline.
 
         Parameters
         ----------
-        frame:
-            OpenCV BGR frame.
-
-        calculate_depth:
-            Whether to calculate a new depth map.
+        frame_bgr : np.ndarray
+            OpenCV BGR image.
+        calculate_depth : bool
+            Whether to recompute depth map on this frame.
 
         Returns
         -------
-        list
-            List containing complete state for
-            every successfully processed object.
+        list of dict:
+            Processed objects with bounding boxes, metric depths,
+            movement trends, spatial positions, and risk levels.
         """
+        if frame_bgr is None:
+            return []
 
         self.frame_count += 1
+        frame_height, frame_width = frame_bgr.shape[:2]
 
-        # =================================================
-        # 1. YOLO DETECTION
-        # =================================================
+        # 1. Detection
+        detections = self.detector.detect(frame_bgr)
 
-        detections = self.detector.detect(
-            frame
-        )
+        # 2. Tracking
+        tracked_objects = self.tracker.update(detections)
 
-        # =================================================
-        # 2. OBJECT TRACKING
-        # =================================================
-
-        tracked_objects = self.tracker.update(
-            detections
-        )
-
-        # =================================================
-        # 3. DEPTH ESTIMATION
-        # =================================================
-
-        # Calculate depth when requested OR when
-        # no previous depth map exists.
-
-        if (
-            calculate_depth
-            or self.depth.latest_depth_map is None
-        ):
-
-            self.depth.estimate(
-                frame
-            )
-
-        # =================================================
-        # RESULT STORAGE
-        # =================================================
+        # 3. Depth estimation
+        if calculate_depth or self.depth.latest_depth_map is None:
+            self.depth.estimate(frame_bgr)
 
         processed_objects = []
 
-        # =================================================
-        # 4. PROCESS EACH TRACKED OBJECT
-        # =================================================
-
+        # 4. Enriched object processing
         for obj in tracked_objects:
-
-            # -------------------------------------------------
-            # Basic object information
-            # -------------------------------------------------
-
             track_id = obj["id"]
-
             class_name = obj["class_name"]
-
             bbox = obj["bbox"]
-
-            confidence = obj["confidence"]
-
+            conf = obj["confidence"]
             center = obj["center"]
 
-            # -------------------------------------------------
-            # DEPTH
-            # -------------------------------------------------
-
-            depth_data = self.depth.get_object_depth(
+            # Depth
+            depth_info = self.depth.get_object_depth(
                 track_id=track_id,
-                bbox=bbox
+                bbox=bbox,
+                update_history=calculate_depth
             )
 
-            # If depth cannot be obtained,
-            # skip this object safely.
+            raw_depth = depth_info.get("raw_depth")
+            stable_depth = depth_info.get("stable_depth")
+            dist_to_use = stable_depth if stable_depth is not None else raw_depth
 
-            if depth_data is None:
-                continue
-
-            raw_depth = depth_data[
-                "raw_depth"
-            ]
-
-            stable_depth = depth_data[
-                "stable_depth"
-            ]
-
-            # =================================================
-            # MOVEMENT
-            # =================================================
-
+            # Movement
             movement = self.movement.update(
                 track_id=track_id,
-                depth=raw_depth,
-                new_depth=calculate_depth
+                distance=dist_to_use,
+                new_measurement=calculate_depth
             )
 
-            # =================================================
-            # POSITION
-            # =================================================
-
-            direction = self.position.get_position(
+            # Spatial Position
+            pos_label = self.position.get_position(
                 bbox=bbox,
-                frame_width=frame.shape[1]
+                frame_width=frame_width
             )
 
-            # =================================================
-            # ML RISK
-            # =================================================
-
-            risk_data = self.risk.predict(
-                stable_depth=stable_depth,
+            # Risk Classification
+            risk_info = self.risk.predict(
+                distance=dist_to_use,
                 movement=movement,
-                position=direction,
+                position=pos_label,
                 object_type=class_name
             )
 
-            risk_level = risk_data[
-                "risk"
-            ]
+            risk_level = risk_info["risk"]
+            risk_conf = risk_info["confidence"]
 
-            risk_confidence = risk_data[
-                "confidence"
-            ]
-
-            # =================================================
-            # EVENT ENGINE
-            # =================================================
-
+            # Safety Event Engine
             event = self.events.process(
                 track_id=track_id,
                 class_name=class_name,
-                direction=direction,
+                direction=pos_label,
                 movement=movement,
-                risk_level=risk_level
+                risk_level=risk_level,
+                distance=dist_to_use
             )
 
-            # =================================================
-            # COMPLETE OBJECT STATE
-            # =================================================
-
-            object_state = {
-
+            record = {
                 "id": track_id,
-
                 "class_name": class_name,
-
-                "confidence": confidence,
-
+                "confidence": round(conf, 2),
                 "bbox": bbox,
-
                 "center": center,
-
+                "distance": dist_to_use,
                 "raw_depth": raw_depth,
-
                 "stable_depth": stable_depth,
-
                 "movement": movement,
-
-                "position": direction,
-
+                "position": pos_label,
                 "risk": risk_level,
-
-                "risk_confidence": risk_confidence,
-
-                "event": event,
-
+                "risk_confidence": risk_conf,
+                "event": event
             }
+            processed_objects.append(record)
 
-            processed_objects.append(
-                object_state
-            )
-
-        # =================================================
-        # CLEAN EVENT ENGINE
-        # =================================================
-
-        self.events.cleanup()
-
-        # =================================================
-        # RETURN COMPLETE PIPELINE RESULT
-        # =================================================
+        self.latest_objects = processed_objects
+        self.write_state(processed_objects, engine_status="ONLINE")
 
         return processed_objects
 
-    # =====================================================
-    # RESET TRACK
-    # =====================================================
-
-    def reset_track(
-        self,
-        track_id,
-        class_name
-    ):
+    def write_state(self, objects, engine_status="ONLINE"):
         """
-        Reset all stored information associated
-        with one tracked object.
+        Write current AURA state to JSON for dashboard / API consumers.
         """
+        self.status = engine_status
 
-        # -------------------------------------------------
-        # DEPTH HISTORY
-        # -------------------------------------------------
+        if engine_status != "ONLINE":
+            overall_safety = "UNAVAILABLE"
+        elif not objects:
+            overall_safety = "SAFE"
+        else:
+            overall_safety = "LOW"
+            for obj in objects:
+                safety = obj.get("risk", "LOW")
+                if safety in ("DANGER", "HIGH"):
+                    overall_safety = "DANGER"
+                    break
+                elif safety == "CAUTION" and overall_safety != "DANGER":
+                    overall_safety = "CAUTION"
+                elif safety == "UNKNOWN" and overall_safety == "LOW":
+                    overall_safety = "UNKNOWN"
 
-        self.depth.clear_track(
-            track_id
-        )
-
-        # -------------------------------------------------
-        # MOVEMENT HISTORY
-        # -------------------------------------------------
-
-        self.movement.clear_track(
-            track_id
-        )
-
-        # -------------------------------------------------
-        # EVENT STATE
-        # -------------------------------------------------
-
-        self.events.reset_track(
-            track_id,
-            class_name
-        )
-
-    # =====================================================
-    # RESET ENTIRE PIPELINE
-    # =====================================================
-
-    def reset(self):
-        """
-        Reset the complete AURA pipeline state.
-
-        Useful when restarting the camera or
-        beginning a completely new scene.
-        """
-
-        print("Resetting AURA Pipeline...")
-
-        # Re-create tracker
-        self.tracker = ObjectTracker()
-
-        # Re-create depth estimator
-        self.depth = DepthEstimator(
-            model_name=self.depth.model_name
-            if hasattr(self.depth, "model_name")
-            else "depth-anything/Depth-Anything-V2-Small-hf",
-            history_size=9
-        )
-
-        # Re-create movement analyzer
-        self.movement = MovementAnalyzer(
-            history_size=9,
-            movement_threshold=6.0,
-            confirmations=2
-        )
-
-        # Re-create event engine
-        self.events = CoreEventEngine(
-            cooldown=5,
-            reset_confirmations=5
-        )
-
-        self.frame_count = 0
-
-        self.last_process_time = time.time()
-
-        print("AURA Pipeline Reset Complete.")
-
-    # =====================================================
-    # PIPELINE STATUS
-    # =====================================================
-
-    def get_status(self):
-        """
-        Return basic pipeline runtime information.
-        """
-
-        return {
-            "frame_count": self.frame_count,
-            "pipeline": "AURA",
-            "detector": "YOLO",
-            "tracking": True,
-            "depth": True,
-            "movement": True,
-            "position": True,
-            "risk_engine": True,
-            "event_engine": True,
+        state_payload = {
+            "engine": engine_status,
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "overall_safety": overall_safety,
+            "object_count": len(objects),
+            "objects": objects
         }
+
+        if not self.state_file:
+            return state_payload
+
+        try:
+            os.makedirs(os.path.dirname(self.state_file), exist_ok=True)
+            temp_path = f"{self.state_file}.{os.getpid()}.{threading.get_ident()}.tmp"
+            with open(temp_path, "w") as f:
+                json.dump(state_payload, f, indent=4)
+            os.replace(temp_path, self.state_file)
+        except Exception as e:
+            print(f"[AURA STATE ERROR] Could not persist state: {e}")
+
+        return state_payload
+
+    def shutdown(self, error=None):
+        """
+        Perform safe shutdown and mark state as OFFLINE or ERROR.
+        """
+        status = "ERROR" if error else "OFFLINE"
+        self.status = status
+        self.write_state([], engine_status=status)
+        print(f"[AURA PIPELINE] Shutdown complete. State: {status}")

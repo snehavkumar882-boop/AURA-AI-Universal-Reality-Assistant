@@ -1,141 +1,130 @@
-import math
+import numpy as np
+import supervision as sv
+
+try:
+    from trackers import ByteTrackTracker as ExternalByteTrack
+except Exception:
+    ExternalByteTrack = None
 
 
-class ObjectTracker:
-    def __init__(self, max_distance=80, max_missing=15):
-        self.next_id = 1
+class ByteTrackManager:
+    """
+    ByteTrack tracker integration for AURA.
+    Manages track identities, trajectory history, and track status.
+    """
 
-        self.objects = {}
-        self.max_distance = max_distance
-        self.max_missing = max_missing
-
-    def _center(self, bbox):
-        x1, y1, x2, y2 = bbox
-
-        cx = (x1 + x2) // 2
-        cy = (y1 + y2) // 2
-
-        return cx, cy
-
-    def _distance(self, point1, point2):
-        return math.sqrt(
-            (point1[0] - point2[0]) ** 2 +
-            (point1[1] - point2[1]) ** 2
+    def __init__(self, track_activation_threshold=0.25, lost_track_buffer=30, minimum_matching_threshold=0.8):
+        self.tracker = sv.ByteTrack(
+            track_activation_threshold=track_activation_threshold,
+            lost_track_buffer=lost_track_buffer,
+            minimum_matching_threshold=minimum_matching_threshold
         )
+        self.tracks = {}  # track_id -> track metadata
+        self.history = {}  # track_id -> list of centers
+
+    def update_from_detections_object(self, detections):
+        """
+        Update tracker with a supervision.Detections object.
+        """
+        if detections is None or len(detections) == 0:
+            detections = sv.Detections.empty()
+
+        tracked = self.tracker.update_with_detections(detections)
+        return tracked
 
     def update(self, detections):
         """
-        Update tracked objects using YOLO detections.
-
-        detections format:
-
-        [
-            {
-                "class_id": 0,
-                "class_name": "person",
-                "confidence": 0.91,
-                "bbox": (x1, y1, x2, y2)
-            }
-        ]
+        Update tracked objects.
+        Accepts:
+            List of dict detections:
+            [
+                {
+                    "class_id": 0,
+                    "class_name": "person",
+                    "confidence": 0.91,
+                    "bbox": (x1, y1, x2, y2)
+                }
+            ]
 
         Returns:
-
-        [
-            {
-                "id": 1,
-                "class_id": 0,
-                "class_name": "person",
-                "confidence": 0.91,
-                "bbox": (...),
-                "center": (...),
-                "missing": 0
-            }
-        ]
+            List of tracked dict objects:
+            [
+                {
+                    "id": 1,
+                    "class_id": 0,
+                    "class_name": "person",
+                    "confidence": 0.91,
+                    "bbox": (x1, y1, x2, y2),
+                    "center": (cx, cy)
+                }
+            ]
         """
+        if not detections:
+            try:
+                self.tracker.update_with_detections(sv.Detections.empty())
+            except Exception:
+                pass
+            return []
 
-        updated_objects = {}
+        # Convert list of dicts to supervision.Detections
+        xyxy = []
+        confidence = []
+        class_id = []
+        class_names = []
 
-        used_track_ids = set()
+        for d in detections:
+            xyxy.append(d["bbox"])
+            confidence.append(d.get("confidence", 1.0))
+            class_id.append(d.get("class_id", 0))
+            class_names.append(d.get("class_name", "object"))
 
-        for detection in detections:
+        sv_detections = sv.Detections(
+            xyxy=np.array(xyxy, dtype=float),
+            confidence=np.array(confidence, dtype=float),
+            class_id=np.array(class_id, dtype=int)
+        )
 
-            bbox = detection["bbox"]
-            class_id = detection["class_id"]
-            center = self._center(bbox)
+        tracked = self.tracker.update_with_detections(sv_detections)
 
-            best_id = None
-            best_distance = float("inf")
-
-            # Find the closest existing object
-            for track_id, obj in self.objects.items():
-
-                if track_id in used_track_ids:
+        results = []
+        if hasattr(tracked, "tracker_id") and tracked.tracker_id is not None:
+            for i in range(len(tracked.xyxy)):
+                t_id = tracked.tracker_id[i]
+                if t_id is None:
                     continue
+                t_id = int(t_id)
 
-                # Don't match different object classes
-                if obj["class_id"] != class_id:
-                    continue
+                box = tuple(map(int, tracked.xyxy[i]))
+                cx = (box[0] + box[2]) // 2
+                cy = (box[1] + box[3]) // 2
+                cid = int(tracked.class_id[i])
+                cname = class_names[i] if i < len(class_names) else f"object_{cid}"
+                conf = float(tracked.confidence[i]) if tracked.confidence is not None else 1.0
 
-                distance = self._distance(
-                    center,
-                    obj["center"]
-                )
+                if t_id not in self.history:
+                    self.history[t_id] = []
+                self.history[t_id].append((cx, cy))
+                if len(self.history[t_id]) > 30:
+                    self.history[t_id].pop(0)
 
-                if distance < best_distance:
-                    best_distance = distance
-                    best_id = track_id
-
-            # Existing object
-            if best_id is not None and best_distance <= self.max_distance:
-
-                previous = self.objects[best_id]
-
-                updated_objects[best_id] = {
-                    "id": best_id,
-                    "class_id": class_id,
-                    "class_name": detection["class_name"],
-                    "confidence": detection["confidence"],
-                    "bbox": bbox,
-                    "center": center,
-                    "previous_center": previous["center"],
-                    "missing": 0
+                obj_record = {
+                    "id": t_id,
+                    "class_id": cid,
+                    "class_name": cname,
+                    "confidence": conf,
+                    "bbox": box,
+                    "center": (cx, cy),
+                    "previous_center": self.history[t_id][-2] if len(self.history[t_id]) > 1 else (cx, cy)
                 }
+                self.tracks[t_id] = obj_record
+                results.append(obj_record)
 
-                used_track_ids.add(best_id)
+        return results
 
-            # New object
-            else:
+    def clear_track(self, track_id):
+        self.tracks.pop(track_id, None)
+        self.history.pop(track_id, None)
 
-                new_id = self.next_id
-                self.next_id += 1
 
-                updated_objects[new_id] = {
-                    "id": new_id,
-                    "class_id": class_id,
-                    "class_name": detection["class_name"],
-                    "confidence": detection["confidence"],
-                    "bbox": bbox,
-                    "center": center,
-                    "previous_center": center,
-                    "missing": 0
-                }
-
-                used_track_ids.add(new_id)
-
-        # Keep temporarily missing objects
-        for track_id, obj in self.objects.items():
-
-            if track_id not in updated_objects:
-
-                missing_count = obj["missing"] + 1
-
-                if missing_count <= self.max_missing:
-
-                    updated_objects[track_id] = {
-                        **obj,
-                        "missing": missing_count
-                    }
-
-        self.objects = updated_objects
-
-        return list(self.objects.values())
+# Backward compatibility alias
+ObjectTracker = ByteTrackManager

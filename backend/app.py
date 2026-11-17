@@ -1,4 +1,7 @@
-from flask import Flask, request, jsonify
+from functools import wraps
+import threading
+import time
+from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
 
 import sqlite3
@@ -6,9 +9,30 @@ import os
 import json
 import base64
 import io
+import pickle
 
 import numpy as np
-import face_recognition
+try:
+    import face_recognition
+except Exception:
+    face_recognition = None  # face login disabled
+
+from core.auth import hash_password, verify_password
+from core.manager import vision_manager
+from core.database import (
+    DATABASE_PATH,
+    init_database,
+    record_event,
+    get_recent_events,
+    create_session,
+    validate_session,
+    get_user_settings,
+    save_user_settings
+)
+from core.assistant import AuraContextualAssistant
+from sign_language.text_to_sign import convert_text_to_sign
+from sign_language.engine import SignLanguageEngine
+from speech.voice_commands import VoiceCommandDispatcher
 
 
 # ============================================================
@@ -17,6 +41,98 @@ import face_recognition
 
 app = Flask(__name__)
 CORS(app)
+
+# Initialize SQLite database schema
+try:
+    init_database(DATABASE_PATH)
+except Exception as _db_init_err:
+    print(f"[AURA DATABASE INIT WARNING] {_db_init_err}")
+
+assistant = AuraContextualAssistant()
+voice_dispatcher = VoiceCommandDispatcher()
+isl_engine = SignLanguageEngine(tts_enabled=False)
+isl_processing_lock = threading.Lock()
+
+
+def _isl_frame():
+    getter = getattr(vision_manager, "get_latest_frame_bgr", None)
+    if callable(getter):
+        return getter()
+    lock = getattr(vision_manager, "_frame_lock", None)
+    if lock is None:
+        frame = getattr(vision_manager, "latest_frame_bgr", None)
+        return None if frame is None else frame.copy()
+    with lock:
+        frame = getattr(vision_manager, "latest_frame_bgr", None)
+        return None if frame is None else frame.copy()
+
+
+
+def get_authenticated_user_id():
+    """
+    Extract and validate session token from Authorization header or parameters.
+    """
+    auth_header = request.headers.get("Authorization", "")
+    token = None
+    if auth_header.startswith("Bearer "):
+        token = auth_header.split(" ", 1)[1].strip()
+    if not token:
+        token = request.args.get("token")
+    if not token and request.is_json:
+        token = (request.get_json(silent=True) or {}).get("token")
+
+    if token:
+        return validate_session(token)
+
+    return None
+
+
+def load_face_embedding(raw):
+    """
+    Safely decode face embedding from multiple storage formats:
+    - Python pickle binary bytes (b'\x80...')
+    - JSON text string
+    - Raw numpy float buffer
+    - Base64 encoded string
+    """
+    if raw is None:
+        return None
+    try:
+        if isinstance(raw, (bytes, bytearray, memoryview)):
+            b = bytes(raw)
+            if b.startswith(b"\x80"):
+                try:
+                    emb = pickle.loads(b)
+                    return np.array(emb, dtype=float)
+                except Exception:
+                    pass
+            try:
+                emb = json.loads(b.decode("utf-8", errors="ignore"))
+                return np.array(emb, dtype=float)
+            except Exception:
+                pass
+            try:
+                arr = np.frombuffer(b, dtype=np.float64)
+                if len(arr) == 128:
+                    return arr
+            except Exception:
+                pass
+        elif isinstance(raw, str):
+            try:
+                emb = json.loads(raw)
+                return np.array(emb, dtype=float)
+            except Exception:
+                pass
+            try:
+                b = base64.b64decode(raw)
+                return load_face_embedding(b)
+            except Exception:
+                pass
+        elif isinstance(raw, (list, tuple, np.ndarray)):
+            return np.array(raw, dtype=float)
+    except Exception as e:
+        print(f"[AURA FACE DECODER ERROR] Could not decode embedding: {e}")
+    return None
 
 
 # ============================================================
@@ -315,7 +431,7 @@ def register():
                 full_name,
                 username,
                 email,
-                password,
+                hash_password(password),
                 None,
                 phone,
                 profile_picture
@@ -330,6 +446,8 @@ def register():
 
         db.close()
 
+        token = create_session(user_id)
+        save_user_settings(user_id, {})
 
         return jsonify({
 
@@ -337,6 +455,9 @@ def register():
 
             "message":
                 "Account created successfully.",
+
+            "token":
+                token,
 
             "user": {
 
@@ -480,15 +601,11 @@ def login():
 
 
     # --------------------------------------------------------
-    # PASSWORD CHECK
-    #
-    # NOTE:
-    # Existing implementation retained.
-    # Password hashing can be added during security
-    # hardening.
+    # PASSWORD CHECK (Salted PBKDF2 with Legacy Upgrade)
     # --------------------------------------------------------
 
-    if password != user["password_hash"]:
+    stored_hash = user["password_hash"]
+    if not verify_password(password, stored_hash):
 
         db.close()
 
@@ -501,7 +618,20 @@ def login():
 
         }), 401
 
+    # Seamless security upgrade: If user had an unhashed plaintext password, hash it now
+    if ":" not in stored_hash:
+        try:
+            upgraded_hash = hash_password(password)
+            db.execute(
+                "UPDATE users SET password_hash = ? WHERE id = ?",
+                (upgraded_hash, user["id"])
+            )
+            db.commit()
+        except Exception as e:
+            print(f"[SECURITY MIGRATION WARNING] Could not upgrade hash: {e}")
 
+
+    token = create_session(user["id"])
     db.close()
 
 
@@ -511,6 +641,9 @@ def login():
 
         "message":
             "Login successful.",
+
+        "token":
+            token,
 
         "user": {
 
@@ -684,10 +817,8 @@ def face_register():
         "image"
     )
 
-    user_id = data.get(
-        "user_id"
-    )
-
+    authenticated_id = get_authenticated_user_id()
+    user_id = authenticated_id or data.get("user_id")
 
     # --------------------------------------------------------
     # VALIDATION
@@ -715,6 +846,18 @@ def face_register():
                 "User ID is missing."
 
         }), 400
+
+
+    if authenticated_id and data.get("user_id") and int(data.get("user_id")) != authenticated_id:
+
+        return jsonify({
+
+            "success": False,
+
+            "message":
+                "Unauthorized: Cannot register biometric data for another user."
+
+        }), 403
 
 
     # --------------------------------------------------------
@@ -921,18 +1064,9 @@ def face_login():
     for user in users:
 
         try:
-
-            stored_embedding = (
-                json.loads(
-                    user["face_embedding"]
-                )
-            )
-
-
-            known_encoding = np.array(
-                stored_embedding
-            )
-
+            known_encoding = load_face_embedding(user["face_embedding"])
+            if known_encoding is None:
+                continue
 
             distance = (
                 face_recognition
@@ -942,20 +1076,29 @@ def face_login():
                 )[0]
             )
 
-
             print(
                 f"Face distance for "
                 f"{user['username']}: "
                 f"{distance:.4f}"
             )
 
-
             # ------------------------------------------------
             # MATCH THRESHOLD
             # ------------------------------------------------
 
             if distance < 0.50:
+                # Migrate legacy pickle format to JSON if applicable
+                if isinstance(user["face_embedding"], (bytes, bytearray, memoryview)):
+                    try:
+                        db.execute(
+                            "UPDATE users SET face_embedding = ? WHERE id = ?",
+                            (json.dumps(known_encoding.tolist()), user["id"])
+                        )
+                        db.commit()
+                    except Exception:
+                        pass
 
+                token = create_session(user["id"])
                 db.close()
 
 
@@ -971,6 +1114,9 @@ def face_login():
 
                     "message":
                         "Face recognized successfully.",
+
+                    "token":
+                        token,
 
                     "user": {
 
@@ -1027,6 +1173,255 @@ def face_login():
 
 
 # ============================================================
+# AURA VISION LIFECYCLE & STREAMING
+# ============================================================
+
+@app.route(
+    "/api/aura/start",
+    methods=["POST"]
+)
+def aura_start():
+    user_id = get_authenticated_user_id()
+    data = request.get_json(silent=True) or {}
+    camera_index = data.get("camera_index", None)
+
+    success, message = vision_manager.start(user_id=user_id, camera_index=camera_index)
+    return jsonify({
+        "success": success,
+        "message": message,
+        "status": vision_manager.status,
+        "error": vision_manager.error_message
+    }), (200 if success else 400)
+
+
+@app.route(
+    "/api/aura/stop",
+    methods=["POST"]
+)
+def aura_stop():
+    success, message = vision_manager.stop()
+    return jsonify({
+        "success": success,
+        "message": message,
+        "status": vision_manager.status
+    }), 200
+
+
+@app.route(
+    "/api/aura/navigation/start",
+    methods=["POST"]
+)
+def aura_navigation_start():
+    user_id = get_authenticated_user_id()
+    data = request.get_json(silent=True) or {}
+    camera_index = data.get("camera_index", None)
+
+    success, message = vision_manager.start(user_id=user_id, camera_index=camera_index, navigation=True)
+    if not success:
+        return jsonify({
+            "success": False,
+            "message": message,
+            "status": vision_manager.status,
+            "navigation_active": False,
+            "error": vision_manager.error_message
+        }), 400
+
+    ann_msg = vision_manager.start_navigation()
+    return jsonify({
+        "success": True,
+        "message": ann_msg or message,
+        "status": vision_manager.status,
+        "navigation_active": True
+    }), 200
+
+
+@app.route(
+    "/api/aura/navigation/stop",
+    methods=["POST"]
+)
+def aura_navigation_stop():
+    ann_msg = vision_manager.stop_navigation()
+    return jsonify({
+        "success": True,
+        "message": ann_msg,
+        "status": vision_manager.status,
+        "navigation_active": False
+    }), 200
+
+
+@app.route(
+    "/api/aura/voice/command",
+    methods=["POST"]
+)
+def aura_voice_command():
+    data = request.get_json(silent=True) or {}
+    transcript = data.get("transcript") or data.get("command") or data.get("query") or ""
+    if not str(transcript).strip():
+        return jsonify({
+            "success": False,
+            "message": "Transcript is required."
+        }), 400
+
+    cmd = voice_dispatcher.parse_command(str(transcript))
+    objs = vision_manager.pipeline.latest_objects if vision_manager._pipeline else []
+    response_text = voice_dispatcher.execute_command(
+        cmd,
+        objects=objs,
+        engine_status=vision_manager.status,
+        vision_manager=vision_manager
+    )
+
+    if getattr(vision_manager, "announcement_engine", None) and response_text:
+        vision_manager.announcement_engine.announce(response_text, priority="USER_QUERY")
+
+    return jsonify({
+        "success": True,
+        "command": cmd,
+        "transcript": transcript,
+        "response": response_text,
+        "navigation_active": getattr(vision_manager, "navigation_active", False),
+        "status": vision_manager.status
+    }), 200
+
+
+@app.route(
+    "/api/aura/announcements",
+    methods=["GET"]
+)
+def aura_announcements():
+    ann = getattr(vision_manager, "announcement_engine", None)
+    if ann is None:
+        return jsonify({
+            "success": True,
+            "last_announcement": "",
+            "last_announcement_time": 0.0,
+            "announcement_id": 0,
+            "history": [],
+            "navigation_active": False
+        }), 200
+
+    return jsonify({
+        "success": True,
+        "last_announcement": ann.last_announcement_text,
+        "last_announcement_time": ann.last_announcement_time,
+        "announcement_id": ann.last_announcement_id,
+        "history": list(ann.announcement_history),
+        "navigation_active": ann.navigation_active
+    }), 200
+
+
+@app.route(
+    "/api/aura/announcements/repeat",
+    methods=["POST"]
+)
+def aura_announcements_repeat():
+    repeated = vision_manager.repeat_announcement()
+    return jsonify({
+        "success": True,
+        "repeated": repeated,
+        "last_announcement": repeated
+    }), 200
+
+
+@app.route(
+    "/api/aura/video_feed",
+    methods=["GET"]
+)
+def video_feed():
+    frames = request.args.get("frames", None)
+    max_frames = int(frames) if frames and frames.isdigit() else None
+
+    def generate():
+        count = 0
+        while True:
+            if max_frames is not None and count >= max_frames:
+                break
+            frame_bytes = vision_manager.get_latest_frame_jpeg()
+            yield (
+                b"--frame\r\n"
+                b"Content-Type: image/jpeg\r\n\r\n" + frame_bytes + b"\r\n"
+            )
+            count += 1
+            time.sleep(0.04)
+
+    return Response(
+        generate(),
+        mimetype="multipart/x-mixed-replace; boundary=frame"
+    )
+
+
+@app.route(
+    "/api/aura/sign-language/video_feed",
+    methods=["GET"]
+)
+def sign_language_video_feed():
+    # Reuse an existing Navigation camera session, or start the
+    # shared vision manager without enabling spoken navigation.
+    if vision_manager.status not in ("ONLINE", "STARTING"):
+        ok, message = vision_manager.start(navigation=False)
+        if not ok:
+            return jsonify({
+                "success": False,
+                "status": "CAMERA_UNAVAILABLE",
+                "message": message
+            }), 503
+
+    def generate():
+        while True:
+            frame = _isl_frame()
+            if frame is None:
+                time.sleep(0.1)
+                continue
+
+            try:
+                with isl_processing_lock:
+                    annotated, state, _ = isl_engine.process_frame(
+                        frame, annotate=True
+                    )
+
+                if annotated is None:
+                    time.sleep(0.1)
+                    continue
+
+                ok, encoded = __import__("cv2").imencode(
+                    ".jpg", annotated,
+                    [__import__("cv2").IMWRITE_JPEG_QUALITY, 80]
+                )
+                if not ok:
+                    continue
+
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n"
+                    + encoded.tobytes() + b"\r\n"
+                )
+            except GeneratorExit:
+                raise
+            except Exception as exc:
+                print("[AURA ISL ERROR]", exc)
+                time.sleep(0.2)
+
+            time.sleep(0.1)
+
+    return Response(
+        generate(),
+        mimetype="multipart/x-mixed-replace; boundary=frame"
+    )
+
+
+@app.route("/api/aura/sign-language/state", methods=["GET"])
+def aura_sign_language_state():
+    with isl_processing_lock:
+        state = isl_engine.get_state()
+
+    state["camera_available"] = vision_manager.status == "ONLINE"
+    if not state["camera_available"]:
+        state["status"] = "CAMERA_UNAVAILABLE"
+
+    return jsonify({"success": True, **state}), 200
+
+
+# ============================================================
 # AURA VISION STATE
 # ============================================================
 
@@ -1035,63 +1430,28 @@ def face_login():
     methods=["GET"]
 )
 def aura_state():
-
     try:
-
-        if not os.path.exists(
-            STATE_FILE
-        ):
-
-            return jsonify({
-
-                "success": True,
-
-                "engine": "OFFLINE",
-
-                "overall_safety":
-                    "UNKNOWN",
-
-                "object_count": 0,
-
-                "objects": []
-
-            }), 200
-
-
-        with open(
-            STATE_FILE,
-            "r"
-        ) as file:
-
-            state = json.load(
-                file
-            )
-
-
+        state = vision_manager.get_state()
         return jsonify({
-
             "success": True,
-
             **state
-
         }), 200
-
-
     except Exception as error:
-
-        print(
-            "AURA state error:",
-            error
-        )
-
+        print("AURA state error:", error)
+        try:
+            if os.path.exists(STATE_FILE):
+                with open(STATE_FILE, "r") as file:
+                    state = json.load(file)
+                return jsonify({
+                    "success": True,
+                    **state
+                }), 200
+        except Exception:
+            pass
 
         return jsonify({
-
             "success": False,
-
-            "message":
-                "Could not read AURA state."
-
+            "message": "Could not read AURA state."
         }), 500
 
 
@@ -1104,57 +1464,190 @@ def aura_state():
     methods=["GET"]
 )
 def aura_events():
+    user_id = get_authenticated_user_id()
+    limit = int(request.args.get("limit", 50))
 
-    try:
-
-        if not os.path.exists(
-            EVENT_LOG_FILE
-        ):
-
-            return jsonify({
-
-                "success": True,
-
-                "events": []
-
-            }), 200
-
-
-        with open(
-            EVENT_LOG_FILE,
-            "r"
-        ) as file:
-
-            events = json.load(
-                file
-            )
-
-
+    # Query persistent database first
+    db_events = get_recent_events(limit=limit, user_id=user_id)
+    if db_events:
         return jsonify({
-
             "success": True,
-
-            "events": events
-
+            "events": db_events,
+            "source": "database"
         }), 200
 
-
+    # Fallback to JSON log file
+    try:
+        if os.path.exists(EVENT_LOG_FILE):
+            with open(EVENT_LOG_FILE, "r") as file:
+                events = json.load(file)
+            return jsonify({
+                "success": True,
+                "events": events[-limit:],
+                "source": "file_log"
+            }), 200
     except Exception as error:
+        print("AURA events error:", error)
 
-        print(
-            "AURA events error:",
-            error
-        )
+    return jsonify({
+        "success": True,
+        "events": [],
+        "source": "empty"
+    }), 200
 
 
+# ============================================================
+# SIGN LANGUAGE COMMUNICATION & TEXT-TO-SIGN
+# ============================================================
+
+@app.route(
+    "/api/aura/sign-language",
+    methods=["GET"]
+)
+def aura_sign_language():
+    return jsonify({
+        "success": True,
+        "sign_language": "Indian Sign Language (ISL)",
+        "mode": "Isolated Sign & Fingerspelling",
+        "supported_signs": [
+            "HELLO", "YES", "STOP", "WATER", "OK",
+            "POINTING", "V", "L", "Y", "FIST", "C"
+        ],
+        "controls": ["BACKSPACE", "SPACE", "CLEAR", "SPEAK"],
+        "continuous_translation_supported": False,
+        "prerequisites": "Pretrained sequence model required for continuous sentence translation",
+        "status": "READY"
+    }), 200
+
+
+@app.route(
+    "/api/aura/sign-language/speak",
+    methods=["POST"]
+)
+def aura_sign_language_speak():
+    data = request.get_json(silent=True) or {}
+    text = data.get("text", "").strip()
+
+    if not text:
         return jsonify({
-
             "success": False,
+            "message": "Text is required."
+        }), 400
 
-            "message":
-                "Could not read AURA events."
+    from speech.tts import speak
+    speak(f"Sign language says: {text}")
 
-        }), 500
+    return jsonify({
+        "success": True,
+        "message": f"Spoken: {text}"
+    }), 200
+
+
+@app.route("/api/aura/speech/say", methods=["POST"])
+def aura_speech_say():
+    text = str((request.get_json(silent=True) or {}).get("text", "")).strip()[:300]
+    if not text:
+        return jsonify({"success": False, "message": "Text is required."}), 400
+    from speech.tts import speak
+    speak(text)
+    return jsonify({"success": True}), 200
+
+
+@app.route("/api/aura/speech/stop", methods=["POST"])
+def aura_speech_stop():
+    from speech.tts import stop as stop_speech
+    stop_speech()
+    return jsonify({"success": True}), 200
+
+
+@app.route(
+    "/api/aura/text-to-sign",
+    methods=["POST"]
+)
+def text_to_sign():
+    data = request.get_json(silent=True) or {}
+    text = data.get("text", "").strip()
+    if not text:
+        return jsonify({
+            "success": False,
+            "message": "Text is required for sign language conversion."
+        }), 400
+
+    result = convert_text_to_sign(text)
+    return jsonify(result), 200
+
+
+# ============================================================
+# CONTEXTUAL AI ASSISTANT
+# ============================================================
+
+@app.route(
+    "/api/aura/assistant/query",
+    methods=["POST"]
+)
+def assistant_query():
+    data = request.get_json(silent=True) or {}
+    prompt = data.get("prompt", "").strip()
+    if not prompt:
+        return jsonify({
+            "success": False,
+            "message": "Prompt is required."
+        }), 400
+
+    current_state = vision_manager.get_state()
+    resp = assistant.query(prompt, current_state=current_state)
+    return jsonify(resp), 200
+
+
+# ============================================================
+# USER SETTINGS CONFIGURATION
+# ============================================================
+
+@app.route(
+    "/api/settings",
+    methods=["GET"]
+)
+def settings_get():
+    user_id = get_authenticated_user_id()
+    if not user_id:
+        return jsonify({
+            "success": False,
+            "message": "Authentication required to read settings."
+        }), 401
+
+    settings = get_user_settings(user_id)
+    return jsonify({
+        "success": True,
+        "user_id": user_id,
+        "settings": settings
+    }), 200
+
+
+@app.route(
+    "/api/settings",
+    methods=["POST"]
+)
+def settings_post():
+    user_id = get_authenticated_user_id()
+    if not user_id:
+        return jsonify({
+            "success": False,
+            "message": "Authentication required to save settings."
+        }), 401
+
+    data = request.get_json(silent=True) or {}
+    success = save_user_settings(user_id, data)
+    if success and getattr(vision_manager, "announcement_engine", None):
+        try:
+            vision_manager.announcement_engine.update_settings(data)
+        except Exception as _sync_err:
+            print(f"[AURA SETTINGS SYNC WARNING] {_sync_err}")
+
+    return jsonify({
+        "success": success,
+        "message": "Settings saved successfully." if success else "Failed to save settings.",
+        "settings": get_user_settings(user_id)
+    }), (200 if success else 500)
 
 
 # ============================================================

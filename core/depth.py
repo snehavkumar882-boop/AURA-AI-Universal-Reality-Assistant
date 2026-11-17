@@ -1,155 +1,211 @@
-from transformers import pipeline
-from PIL import Image
-
 import cv2
 import numpy as np
 from collections import defaultdict, deque
+from PIL import Image
+
+try:
+    import torch
+    from transformers import AutoImageProcessor, AutoModelForDepthEstimation
+    TRANSFORMERS_DEPTH_AVAILABLE = True
+except Exception:
+    TRANSFORMERS_DEPTH_AVAILABLE = False
+
+from .config import (
+    DEPTH_MODEL_NAME,
+    MIN_VALID_DISTANCE,
+    MAX_VALID_DISTANCE
+)
 
 
-class DepthEstimator:
+class MetricDepthEstimator:
     """
-    AURA Depth Estimation + Stable Depth module.
-
-    Uses Depth Anything V2 to generate a depth map
-    and maintains a history for each tracked object.
+    AURA Metric Depth Estimator using Depth Anything V2.
+    Estimates absolute physical distances in meters.
+    Provides robust handling for invalid or unreliable depth regions.
     """
 
     def __init__(
         self,
-        model_name="depth-anything/Depth-Anything-V2-Small-hf",
-        history_size=9
+        model_name=DEPTH_MODEL_NAME,
+        history_size=9,
+        lazy_load=True
     ):
-        print("Loading Depth model...")
-
-        self.depth_model = pipeline(
-            "depth-estimation",
-            model=model_name
-        )
-
+        self.model_name = model_name
         self.history_size = history_size
-
-        self.depth_histories = defaultdict(
-            lambda: deque(
-                maxlen=self.history_size
-            )
-        )
-
+        self.depth_histories = defaultdict(lambda: deque(maxlen=self.history_size))
         self.latest_depth_map = None
 
-    def estimate(self, frame):
+        self.processor = None
+        self.model = None
+        self.device = None
+
+        if not lazy_load:
+            self._load_model()
+
+    def _load_model(self):
+        if self.model is not None or not TRANSFORMERS_DEPTH_AVAILABLE:
+            return
+
+        try:
+            if torch.backends.mps.is_available():
+                self.device = torch.device("mps")
+            else:
+                self.device = torch.device("cpu")
+
+            self.processor = AutoImageProcessor.from_pretrained(self.model_name)
+            self.model = AutoModelForDepthEstimation.from_pretrained(self.model_name)
+            self.model.to(self.device)
+            self.model.eval()
+        except Exception as e:
+            print(f"[AURA DEPTH WARNING] Model load deferred or unavailable: {e}")
+            self.model = None
+
+    def estimate(self, frame_bgr):
         """
-        Generate a depth map from a BGR OpenCV frame.
+        Estimate metric depth map from OpenCV BGR frame.
 
-        Returns:
-            resized depth map
+        Returns
+        -------
+        np.ndarray or None:
+            2D numpy array representing depth in meters, or None.
         """
-
-        rgb_frame = cv2.cvtColor(
-            frame,
-            cv2.COLOR_BGR2RGB
-        )
-
-        pil_image = Image.fromarray(
-            rgb_frame
-        )
-
-        depth_result = self.depth_model(
-            pil_image
-        )
-
-        depth_map = np.array(
-            depth_result["depth"]
-        )
-
-        depth_map = cv2.resize(
-            depth_map,
-            (
-                frame.shape[1],
-                frame.shape[0]
-            )
-        )
-
-        self.latest_depth_map = depth_map
-
-        return depth_map
-
-    def get_object_depth(
-        self,
-        track_id,
-        bbox,
-        update_history=True
-    ):
-        """
-        Calculate raw and stable depth for
-        a tracked object.
-
-        Args:
-            track_id: Object tracking ID
-            bbox: (x1, y1, x2, y2)
-            update_history: Whether to add the
-                            reading to history.
-
-        Returns:
-            {
-                "raw_depth": float,
-                "stable_depth": float
-            }
-        """
-
-        if self.latest_depth_map is None:
+        if frame_bgr is None:
             return None
 
+        if self.model is None:
+            self._load_model()
+            if self.model is None:
+                return None
+
+        height, width = frame_bgr.shape[:2]
+
+        try:
+            # Resize for efficient depth processing
+            small_frame = cv2.resize(frame_bgr, (518, 518))
+            rgb = cv2.cvtColor(small_frame, cv2.COLOR_BGR2RGB)
+            image = Image.fromarray(rgb)
+
+            inputs = self.processor(images=image, return_tensors="pt")
+            inputs = {k: v.to(self.device) for k, v in inputs.items()}
+
+            with torch.no_grad():
+                outputs = self.model(**inputs)
+                predicted_depth = outputs.predicted_depth
+
+                # Interpolate to original frame resolution
+                predicted_depth = torch.nn.functional.interpolate(
+                    predicted_depth.unsqueeze(1),
+                    size=(height, width),
+                    mode="bicubic",
+                    align_corners=False
+                )
+
+                depth_map = predicted_depth[0, 0].detach().cpu().numpy()
+
+            self.latest_depth_map = depth_map
+            return depth_map
+
+        except Exception as e:
+            print(f"[AURA DEPTH ERROR] Depth inference failed: {e}")
+            return None
+
+    def get_object_distance(self, depth_map, bbox):
+        """
+        Extract physical distance in meters for a bounding box.
+        Applies central subregion cropping (insetting by 20% to avoid boundary edges)
+        and invalid-depth rejection.
+
+        Parameters
+        ----------
+        depth_map : np.ndarray
+            2D array of depth measurements.
+        bbox : tuple
+            (x1, y1, x2, y2)
+
+        Returns
+        -------
+        float or None:
+            Estimated distance in meters, or None if unreliable/invalid.
+        """
+        if depth_map is None or depth_map.size == 0 or bbox is None:
+            return None
+
+        height, width = depth_map.shape[:2]
         x1, y1, x2, y2 = bbox
 
-        object_depth = self.latest_depth_map[
-            y1:y2,
-            x1:x2
-        ]
+        x1 = max(0, min(int(x1), width - 1))
+        x2 = max(0, min(int(x2), width))
+        y1 = max(0, min(int(y1), height - 1))
+        y2 = max(0, min(int(y2), height))
 
-        if object_depth.size == 0:
+        if x2 <= x1 or y2 <= y1:
             return None
 
-        raw_depth = float(
-            np.median(object_depth)
-        )
+        box_w = x2 - x1
+        box_h = y2 - y1
+
+        # Central 60% region to reject background contamination
+        cx1 = int(x1 + box_w * 0.20)
+        cx2 = int(x2 - box_w * 0.20)
+        cy1 = int(y1 + box_h * 0.20)
+        cy2 = int(y2 - box_h * 0.20)
+
+        if cx2 <= cx1:
+            cx1, cx2 = x1, x2
+        if cy2 <= cy1:
+            cy1, cy2 = y1, y2
+
+        crop = depth_map[cy1:cy2, cx1:cx2]
+        if crop.size == 0:
+            return None
+
+        # Filter out NaN, Inf, non-positive, or unrealistic values
+        valid = crop[np.isfinite(crop)]
+        valid = valid[valid > 0]
+
+        # Require that at least 25% of ROI pixels are valid
+        if valid.size < max(5, int(0.25 * crop.size)):
+            return None
+
+        # Check bounds [MIN_VALID_DISTANCE, MAX_VALID_DISTANCE]
+        median_val = float(np.median(valid))
+        if median_val < MIN_VALID_DISTANCE or median_val > MAX_VALID_DISTANCE:
+            return None
+
+        return round(median_val, 2)
+
+    def get_object_depth(self, track_id, bbox, depth_map=None, update_history=True):
+        """
+        Calculate raw and smoothed stable depth for a tracked object.
+        """
+        dm = depth_map if depth_map is not None else self.latest_depth_map
+        raw_depth = self.get_object_distance(dm, bbox)
+
+        if raw_depth is None:
+            # Retain last stable depth if available, or return None
+            history = self.depth_histories[track_id]
+            stable_depth = float(np.median(history)) if len(history) > 0 else None
+            return {
+                "raw_depth": None,
+                "stable_depth": stable_depth,
+                "is_valid": False
+            }
 
         if update_history:
-            self.depth_histories[
-                track_id
-            ].append(raw_depth)
+            self.depth_histories[track_id].append(raw_depth)
 
-        history = self.depth_histories[
-            track_id
-        ]
-
-        if len(history) == 0:
-            stable_depth = raw_depth
-        else:
-            stable_depth = float(
-                np.median(history)
-            )
+        history = self.depth_histories[track_id]
+        stable_depth = round(float(np.median(history)), 2)
 
         return {
             "raw_depth": raw_depth,
-            "stable_depth": stable_depth
+            "stable_depth": stable_depth,
+            "is_valid": True
         }
 
-    def get_history(self, track_id):
-        """
-        Return the depth history of a tracked object.
-        """
-
-        return list(
-            self.depth_histories[
-                track_id
-            ]
-        )
-
     def clear_track(self, track_id):
-        """
-        Remove stored depth history for
-        a disappeared object.
-        """
+        self.depth_histories.pop(track_id, None)
 
-        if track_id in self.depth_histories:
-            del self.depth_histories[track_id]
+
+# Backward compatibility alias
+DepthEstimator = MetricDepthEstimator

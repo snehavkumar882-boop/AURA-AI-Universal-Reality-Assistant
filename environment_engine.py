@@ -1,14 +1,28 @@
+import re
+
 # ============================================================
 # AURA ENVIRONMENT DESCRIPTION ENGINE
 # ============================================================
 
 def clean_object_name(name):
     """Make detector object names sound natural."""
-
     if not name:
-        return "object"
+        return "obstacle"
 
-    return name.replace("_", " ")
+    clean = str(name).strip().replace("_", " ")
+    if re.match(r"^(object|class)\s*\d+$", clean.lower()):
+        return "obstacle"
+    return clean
+
+
+def with_article(name):
+    """Add appropriate indefinite article ('a' or 'an') before an object name."""
+    if not name:
+        return "an obstacle"
+    clean = str(name).strip()
+    first_char = clean[0].lower() if clean else ""
+    article = "an" if first_char in "aeiou" else "a"
+    return f"{article} {clean}"
 
 
 def distance_phrase(distance):
@@ -45,87 +59,92 @@ def position_phrase(position):
     return "nearby"
 
 
+def extract_object_fields(obj):
+    """Normalize object dictionary fields across pipeline and event formats."""
+    raw_name = obj.get("class_name") or obj.get("object") or "object"
+    name = clean_object_name(raw_name)
+    distance = obj.get("distance")
+    if distance is not None:
+        try:
+            distance = float(distance)
+        except (ValueError, TypeError):
+            distance = None
+
+    position = str(obj.get("position") or "CENTER").upper()
+    movement = str(obj.get("movement") or "STABLE").upper()
+    safety = str(obj.get("risk") or obj.get("safety") or "SAFE").upper()
+    track_id = obj.get("id") or obj.get("track_id")
+    return name, distance, position, movement, safety, track_id
+
+
 def describe_object(obj):
     """Create one natural sentence fragment."""
-
-    name = clean_object_name(
-        obj.get("object")
-    )
-
-    distance = obj.get(
-        "distance"
-    )
-
-    position = obj.get(
-        "position",
-        "CENTER"
-    )
-
-    movement = obj.get(
-        "movement",
-        "STABLE"
-    )
-
-    safety = obj.get(
-        "safety",
-        "SAFE"
-    )
-
-    location = position_phrase(
-        position
-    )
+    name, distance, position, movement, safety, track_id = extract_object_fields(obj)
+    location = position_phrase(position)
+    art_name = with_article(name)
 
     # --------------------------------------------------------
     # SAFETY FIRST
     # --------------------------------------------------------
-
-    if safety == "DANGER":
-
+    if safety in ("DANGER", "HIGH"):
         if distance is not None:
-
-            return (
-                f"a {name} is very close "
-                f"{location}"
-            )
-
-        return (
-            f"a {name} is very close "
-            f"{location}"
-        )
+            return f"{art_name} is very close at approximately {distance:.1f} metres {location}"
+        return f"{art_name} is very close {location}"
 
     if safety == "CAUTION":
-
         if movement == "APPROACHING":
-
-            return (
-                f"a {name} is approaching "
-                f"from {position.lower()}"
-            )
-
-        return (
-            f"a {name} is nearby "
-            f"{location}"
-        )
+            if distance is not None:
+                return f"{art_name} is approaching {location} at {distance:.1f} metres"
+            return f"{art_name} is approaching from {position.lower()}"
+        return f"{art_name} is nearby {location}"
 
     # --------------------------------------------------------
     # NORMAL OBJECT
     # --------------------------------------------------------
+    if distance is not None:
+        distance_text = distance_phrase(distance)
+        return f"{art_name} {distance_text} {location}"
 
-    distance_text = distance_phrase(
-        distance
-    )
+    return f"{art_name} {location}"
 
-    if distance_text:
 
-        return (
-            f"a {name} "
-            f"{distance_text} "
-            f"{location}"
-        )
+def describe_nearby(objects, max_distance=2.0):
+    """Describe objects within close proximity."""
+    if not objects:
+        return "No objects are currently detected nearby."
 
-    return (
-        f"a {name} {location}"
-    )
+    nearby = []
+    for obj in objects:
+        if not obj:
+            continue
+        dist = obj.get("distance")
+        if dist is not None:
+            try:
+                if float(dist) <= max_distance:
+                    nearby.append(obj)
+            except (ValueError, TypeError):
+                pass
+
+    if not nearby:
+        return f"No objects detected within {max_distance:.1f} metres."
+
+    return describe_scene(nearby)
+
+
+def describe_approaching(objects):
+    """Describe objects actively approaching the user."""
+    if not objects:
+        return "Nothing is currently approaching you."
+
+    approaching = [
+        obj for obj in objects
+        if obj and str(obj.get("movement", "")).upper() == "APPROACHING"
+    ]
+
+    if not approaching:
+        return "No approaching objects detected. Path appears stable."
+
+    return describe_scene(approaching)
 
 
 def describe_scene(objects):
@@ -134,9 +153,7 @@ def describe_scene(objects):
 
     Returns one natural sentence.
     """
-
     if not objects:
-
         return "I don't currently detect anything around you."
 
     # --------------------------------------------------------
@@ -161,55 +178,38 @@ def describe_scene(objects):
     # --------------------------------------------------------
     # SAFETY PRIORITY
     # --------------------------------------------------------
-
     danger = [
         obj for obj in valid_objects
-        if obj.get("safety") == "DANGER"
+        if extract_object_fields(obj)[4] in ("DANGER", "HIGH")
     ]
-
     caution = [
         obj for obj in valid_objects
-        if obj.get("safety") == "CAUTION"
+        if extract_object_fields(obj)[4] == "CAUTION"
     ]
-
     normal = [
         obj for obj in valid_objects
-        if obj.get("safety") not in (
-            "DANGER",
-            "CAUTION"
-        )
+        if extract_object_fields(obj)[4] not in ("DANGER", "HIGH", "CAUTION")
     ]
 
     # Safety objects first
-    ordered = (
-        danger
-        + caution
-        + normal
-    )
+    ordered = danger + caution + normal
 
     # --------------------------------------------------------
     # Avoid duplicate descriptions
     # --------------------------------------------------------
-
     seen = set()
     descriptions = []
 
     for obj in ordered:
-
-        key = (
-            obj.get("object"),
-            obj.get("position"),
-            obj.get("track_id")
-        )
-
+        name, dist, pos, mov, safety, tid = extract_object_fields(obj)
+        key = (name, pos)
         if key in seen:
             continue
-
         seen.add(key)
-
-        descriptions.append(
-            describe_object(obj)
-        )
+        descriptions.append(describe_object(obj))
+        # Limit to 3 most important items for concise speech
+        if len(descriptions) >= 3:
+            break
 
     if not descriptions:
 

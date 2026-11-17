@@ -36,27 +36,27 @@
 
         <nav class="navigation">
 
-            <button class="nav-item active">
+            <button class="nav-item active" id="navDashboardBtn" aria-label="Dashboard Home">
                 <span class="nav-icon">⌂</span>
                 <span>Dashboard</span>
             </button>
 
-            <button class="nav-item">
+            <button class="nav-item" id="navLiveDetectionBtn" aria-label="Live Computer Vision Stream">
                 <span class="nav-icon">◉</span>
                 <span>Live Detection</span>
             </button>
 
-            <button class="nav-item">
+            <button class="nav-item" id="navSafetyEventsBtn" aria-label="Safety Audit Events History">
                 <span class="nav-icon">◌</span>
                 <span>Safety Events</span>
             </button>
 
-            <button class="nav-item">
+            <button class="nav-item" id="navAccessibilityBtn" aria-label="Voice First & Accessibility Features">
                 <span class="nav-icon">♧</span>
                 <span>Accessibility</span>
             </button>
 
-            <button class="nav-item">
+            <button class="nav-item" id="navSettingsBtn" aria-label="System Settings & Safety Thresholds">
                 <span class="nav-icon">⚙</span>
                 <span>Settings</span>
             </button>
@@ -145,8 +145,24 @@
 
             </div>
 
-        </header>
-
+        <!-- EXPERIENCE MODE SWITCHER BANNER -->
+        <div style="background: linear-gradient(90deg, #1e293b, #0f172a); border: 1px solid #334155; padding: 12px 24px; border-radius: 8px; margin: 16px 28px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="background: #38bdf8; color: #000; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 4px; text-transform: uppercase;">AURA Modes</span>
+                <span style="font-size: 14px; color: #cbd5e1; font-weight: 500;">Switch to dedicated accessibility experiences:</span>
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <a href="navigation.html" style="background: #0284c7; color: #ffffff; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                    <span>▶</span> Mode 1: Voice Navigation
+                </a>
+                <a href="communication.html" style="background: #7e22ce; color: #ffffff; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                    <span>✋</span> Mode 2: Sign Language Hub
+                </a>
+                <a href="index.html" style="background: #334155; color: #ffffff; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; text-decoration: none;">
+                    <span>❖</span> Portal
+                </a>
+            </div>
+        </div>
 
         <!-- =================================================
              DASHBOARD
@@ -154,6 +170,119 @@
 
         <section class="dashboard">
 
+            <!-- =====================================================
+                 SPOKEN ANNOUNCEMENT BANNER (ACCESSIBLE / ARIA-LIVE)
+            ====================================================== -->
+            <div class="announcement-banner" id="announcementBanner" role="region" aria-label="Spoken Environmental Announcements">
+                <div class="announcement-meta">
+                    <span class="announcement-badge info" id="announcementPriorityBadge">STANDBY</span>
+                    <span class="announcement-time" id="announcementTimestamp">—</span>
+                </div>
+                <div class="announcement-content">
+                    <div class="announcement-icon" id="announcementSpeakerIcon" aria-hidden="true">🔊</div>
+                    <div class="announcement-text-wrap">
+                        <span class="announcement-label">LATEST SPOKEN ANNOUNCEMENT</span>
+                        <p id="announcementLiveText" class="announcement-text" aria-live="assertive" aria-atomic="true">
+                            AURA voice navigation is ready. Click "Start Navigation" or say "Start Navigation" to begin.
+                        </p>
+                    </div>
+                </div>
+                <div class="announcement-actions">
+                    <button class="announcement-action-btn" id="bannerRepeatBtn" title="Repeat announcement (Hotkey: R)" aria-label="Repeat last announcement">
+                        <span>↺</span> Repeat
+                    </button>
+                    <button class="announcement-action-btn" id="bannerAudioToggleBtn" title="Toggle voice announcements" aria-label="Toggle voice output">
+                        <span id="bannerAudioIcon">🔊</span> <span id="bannerAudioLabel">Mute</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- =====================================================
+                 ACCESSIBILITY MODE SELECTOR
+            ====================================================== -->
+            <div class="mode-selector-bar" role="tablist" aria-label="AURA Accessibility Modes">
+                <button class="mode-tab active" id="modeNavTab" role="tab" aria-selected="true">
+                    <span class="mode-tab-icon">🧭</span>
+                    <div>
+                        <strong>Mode A: AURA Navigation (Voice-First)</strong>
+                        <small>Primary Mode for Visually Impaired Users</small>
+                    </div>
+                </button>
+                <button class="mode-tab" id="modeSignTab" role="tab" aria-selected="false">
+                    <span class="mode-tab-icon">🤟</span>
+                    <div>
+                        <strong>Mode B: Indian Sign Language (ISL)</strong>
+                        <small>Isolated Signs & Fingerspelling (A-Z)</small>
+                    </div>
+                </button>
+                <button class="quick-onboarding-btn" id="openOnboardingBtn" title="Accessible Onboarding & Voice Tutorial" aria-label="Open accessible onboarding tour">
+                    <span>?</span> Voice Tour & Help
+                </button>
+            </div>
+
+            <!-- =====================================================
+                 VOICE COMMAND & NAVIGATION CENTER
+            ====================================================== -->
+            <div class="voice-command-center" id="voiceCommandCenter">
+                <div class="voice-center-header">
+                    <div>
+                        <span class="panel-eyebrow">VOICE-FIRST CONTROLS</span>
+                        <h3>Navigation & Spoken Interaction</h3>
+                    </div>
+                    <div class="voice-status-pill" id="voiceStatusPill">
+                        <span class="voice-listening-pulse" id="voiceListeningPulse"></span>
+                        <span id="voiceStatusLabel">Mic Standby</span>
+                    </div>
+                </div>
+
+                <div class="voice-controls-grid">
+                    <button class="voice-btn primary-voice-btn" id="startNavigationBtn" aria-label="Start Voice Navigation and Camera Stream">
+                        <span class="btn-icon">▶</span>
+                        <div>
+                            <strong>Start Navigation</strong>
+                            <small>Activate camera + continuous spoken guidance</small>
+                        </div>
+                    </button>
+
+                    <button class="voice-btn stop-voice-btn" id="stopNavigationBtn" style="display:none;" aria-label="Stop Voice Navigation">
+                        <span class="btn-icon">⏹</span>
+                        <div>
+                            <strong>Stop Navigation</strong>
+                            <small>Put camera and announcements on standby</small>
+                        </div>
+                    </button>
+
+                    <button class="voice-btn mic-listen-btn" id="voiceListenBtn" aria-label="Hold or click to speak voice command">
+                        <span class="btn-icon" id="micIcon">🎙</span>
+                        <div>
+                            <strong id="micBtnTitle">Listen (Voice Command)</strong>
+                            <small id="micBtnSub">Press spacebar or click to speak</small>
+                        </div>
+                    </button>
+
+                    <button class="voice-btn" id="describeSurroundingsBtn" aria-label="Describe Surroundings aloud">
+                        <span class="btn-icon">👁</span>
+                        <div>
+                            <strong>Describe Surroundings</strong>
+                            <small>"What is around me?" (Hotkey: D)</small>
+                        </div>
+                    </button>
+
+                    <button class="voice-btn" id="repeatAnnouncementBtn" aria-label="Repeat Last Spoken Announcement">
+                        <span class="btn-icon">↺</span>
+                        <div>
+                            <strong>Repeat Announcement</strong>
+                            <small>Say "Repeat" or press R</small>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- Live speech transcript feedback -->
+                <div class="speech-transcript-row" id="speechTranscriptRow" style="display:none;">
+                    <span class="transcript-label">Recognized:</span>
+                    <span class="transcript-text" id="speechTranscriptText">—</span>
+                </div>
+            </div>
 
             <!-- WELCOME -->
 
@@ -284,296 +413,449 @@
 
             <div class="dashboard-grid">
 
-
                 <!-- LIVE CAMERA -->
-
                 <section class="panel camera-panel">
-
                     <div class="panel-header">
-
                         <div>
-
-                            <span class="panel-eyebrow">
-                                COMPUTER VISION
+                            <span class="panel-eyebrow">COMPUTER VISION B1</span>
+                            <h3>Live Detection Stream</h3>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:12px;">
+                            <span class="camera-status" id="cameraStatusIndicator">
+                                <span class="status-dot" id="cameraStatusDot"></span>
+                                <span id="cameraStatusText">Camera Standby</span>
                             </span>
-
-                            <h3>
-                                Live Detection
-                            </h3>
-
+                            <button class="primary-button" id="startCameraButton">
+                                Start Camera
+                            </button>
+                            <button class="secondary-button" id="stopCameraButton" style="display:none;">
+                                Stop Camera
+                            </button>
                         </div>
-
-                        <span class="camera-status">
-
-                            <span class="status-dot"></span>
-
-                            Camera Ready
-
-                        </span>
-
                     </div>
 
+                    <div class="camera-container" id="cameraContainer">
+                        <img
+                            id="cameraFeed"
+                            src=""
+                            alt="AURA Real-time Detection Stream"
+                            style="width:100%; height:auto; display:none; border-radius:10px; object-fit:contain;"
+                        />
 
-                    <div class="camera-placeholder">
-
-                        <div class="camera-icon">
-                            ◉
+                        <div class="camera-placeholder" id="cameraPlaceholder">
+                            <div class="camera-icon">◉</div>
+                            <h4>AURA Vision Engine B1</h4>
+                            <p>
+                                Active pipeline: RF-DETR Small + ByteTrack + Depth Anything V2 Metric.
+                                Start camera to stream real-time annotated object detection and depth analysis.
+                            </p>
+                            <button class="primary-button" id="startCameraButtonHero">
+                                Start Camera Stream
+                            </button>
                         </div>
-
-                        <h4>
-                            Live camera detection
-                        </h4>
-
-                        <p>
-                            Start the camera to allow AURA
-                            to analyze the surrounding environment.
-                        </p>
-
-                        <button
-                            class="primary-button"
-                            id="startCameraButton"
-                        >
-                            Start Camera
-                        </button>
-
                     </div>
-
                 </section>
 
-
-                <!-- SAFETY -->
-
+                <!-- SAFETY STATUS -->
                 <section class="panel safety-panel">
-
                     <div class="panel-header">
-
                         <div>
-
-                            <span class="panel-eyebrow">
-                                SAFETY MONITOR
-                            </span>
-
-                            <h3>
-                                Current Safety
-                            </h3>
-
+                            <span class="panel-eyebrow">SAFETY MONITOR</span>
+                            <h3>Current Safety</h3>
                         </div>
-
                     </div>
 
-
-                    <div class="safety-circle">
-
+                    <div class="safety-circle" id="safetyCircle">
                         <div>
-
-                            <strong>
-                                SAFE
-                            </strong>
-
-                            <span>
-                                No active threats
-                            </span>
-
+                            <strong id="safetyCircleText">SAFE</strong>
+                            <span id="safetyCircleSub">No active threats</span>
                         </div>
-
                     </div>
-
 
                     <div class="safety-details">
-
                         <div class="detail-row">
-
-                            <span>
-                                Environment
-                            </span>
-
-                            <strong>
-                                Stable
-                            </strong>
-
+                            <span>Perception Engine</span>
+                            <strong id="telemetryEngineState">Standby</strong>
                         </div>
-
                         <div class="detail-row">
-
-                            <span>
-                                Active Alerts
-                            </span>
-
-                            <strong>
-                                0
-                            </strong>
-
+                            <span>Active Objects</span>
+                            <strong id="telemetryObjectCount">0</strong>
                         </div>
-
                         <div class="detail-row">
-
-                            <span>
-                                Detection
-                            </span>
-
-                            <strong>
-                                Standby
-                            </strong>
-
+                            <span>System Status</span>
+                            <strong id="telemetrySystemStatus">Offline</strong>
                         </div>
-
                     </div>
-
                 </section>
 
+                <!-- DETECTED OBJECTS & DEPTH TELEMETRY -->
+                <section class="panel telemetry-panel">
+                    <div class="panel-header">
+                        <div>
+                            <span class="panel-eyebrow">ENVIRONMENTAL AWARENESS</span>
+                            <h3>Tracked Objects & Depth</h3>
+                        </div>
+                        <span class="live-badge" id="objectsCountBadge">0 OBJECTS</span>
+                    </div>
+
+                    <div id="objectsListContainer" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; padding:2px;">
+                        <p style="color:var(--muted); font-size:13px; text-align:center; padding:20px;">
+                            Start camera to track objects and metric depth.
+                        </p>
+                    </div>
+                </section>
 
                 <!-- RECENT EVENTS -->
-
                 <section class="panel events-panel">
-
                     <div class="panel-header">
-
                         <div>
-
-                            <span class="panel-eyebrow">
-                                ACTIVITY
-                            </span>
-
-                            <h3>
-                                Recent Events
-                            </h3>
-
+                            <span class="panel-eyebrow">SAFETY HISTORY</span>
+                            <h3>Recent Events</h3>
                         </div>
-
-                        <button class="text-button">
-                            View all
+                        <button class="secondary-button" id="viewAllEventsBtn" style="padding:4px 10px; font-size:11px;" aria-label="View Full Safety Events Audit Log">
+                            View Full Log
                         </button>
-
                     </div>
 
-
-                    <div
-                        class="empty-events"
-                        id="eventsContainer"
-                    >
-
-                        <div class="empty-icon">
-                            ◌
-                        </div>
-
-                        <h4>
-                            No safety events
-                        </h4>
-
-                        <p>
-                            Detected events will appear here.
-                        </p>
-
+                    <div class="empty-events" id="eventsContainer">
+                        <div class="empty-icon">◌</div>
+                        <h4>No safety events</h4>
+                        <p>Detected events will appear here in real time.</p>
                     </div>
-
                 </section>
 
-
-                <!-- ACCESSIBILITY -->
-
-                <section class="panel accessibility-panel">
-
+                <!-- ACCESSIBILITY TOOLS -->
+                <section class="panel accessibility-panel" style="grid-column: 1 / -1;">
                     <div class="panel-header">
-
                         <div>
-
-                            <span class="panel-eyebrow">
-                                ACCESSIBILITY
-                            </span>
-
-                            <h3>
-                                AURA Tools
-                            </h3>
-
+                            <span class="panel-eyebrow">INTELLIGENT ACCESSIBILITY</span>
+                            <h3>AURA Tools</h3>
                         </div>
-
                     </div>
 
-
-                    <div class="tool-list">
-
-
-                        <button class="tool-item">
-
-                            <div class="tool-icon">
-                                ◉
-                            </div>
-
+                    <div class="tool-list" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+                        <button class="tool-item" id="openSignLanguageBtn">
+                            <div class="tool-icon">◉</div>
                             <div>
-
-                                <strong>
-                                    Sign Language
-                                </strong>
-
-                                <span>
-                                    Recognition
-                                </span>
-
+                                <strong>Sign Language (ISL)</strong>
+                                <span>Isolated Signs & Fingerspelling (A-Z)</span>
                             </div>
-
-                            <span class="tool-arrow">
-                                →
-                            </span>
-
+                            <span class="tool-arrow">→</span>
                         </button>
 
-
-                        <button class="tool-item">
-
-                            <div class="tool-icon">
-                                ◇
-                            </div>
-
+                        <button class="tool-item" id="openAssistantBtn">
+                            <div class="tool-icon">◇</div>
                             <div>
-
-                                <strong>
-                                    Speech
-                                </strong>
-
-                                <span>
-                                    Speech-to-text
-                                </span>
-
+                                <strong>Contextual AI Assistant</strong>
+                                <span>Perception Q&A with Safety Precedence</span>
                             </div>
-
-                            <span class="tool-arrow">
-                                →
-                            </span>
-
+                            <span class="tool-arrow">→</span>
                         </button>
 
-
-                        <button class="tool-item">
-
-                            <div class="tool-icon">
-                                ♫
-                            </div>
-
+                        <button class="tool-item" id="openSettingsBtn">
+                            <div class="tool-icon">⚙</div>
                             <div>
-
-                                <strong>
-                                    Audio Alerts
-                                </strong>
-
-                                <span>
-                                    Voice notifications
-                                </span>
-
+                                <strong>System Configuration</strong>
+                                <span>Safety Thresholds & Voice Controls</span>
                             </div>
-
-                            <span class="tool-arrow">
-                                →
-                            </span>
-
+                            <span class="tool-arrow">→</span>
                         </button>
-
-
                     </div>
-
                 </section>
-
 
             </div>
+
+    <!-- SIGN LANGUAGE MODAL -->
+    <div class="aura-modal" id="signLanguageModal">
+        <div class="modal-backdrop" id="closeSignLanguageModalBackdrop"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <span class="panel-eyebrow">ACCESSIBILITY</span>
+                    <h3>Indian Sign Language (ISL)</h3>
+                </div>
+                <button class="modal-close" id="closeSignLanguageModalBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background:var(--cream); padding:12px 16px; border-radius:10px; margin-bottom:18px; border:1px solid var(--border-light);">
+                    <strong style="display:block; font-size:13px; color:var(--brown-dark); margin-bottom:4px;">
+                        Supported Mode: Isolated Signs & Fingerspelling (A-Z)
+                    </strong>
+                    <small style="color:var(--muted); line-height:1.4; display:block;">
+                        Core words: HELLO, YES, NO, STOP, WATER, HELP, OK. English letters are translated via ISL fingerspelling.
+                        <em>Note: Fluent continuous sentence recognition requires a dedicated trained temporal sequence model.</em>
+                    </small>
+                </div>
+
+                <div style="margin-bottom:18px;">
+                    <label style="display:block; font-size:12px; font-weight:600; color:var(--text); margin-bottom:6px;">
+                        Convert Text to Indian Sign Language (ISL) Sequence:
+                    </label>
+                    <div style="display:flex; gap:10px;">
+                        <input
+                            type="text"
+                            id="textToSignInput"
+                            placeholder="Type words (e.g. HELLO, WATER, HELP, SNEHA)..."
+                            style="flex:1; padding:10px 14px; border:1px solid var(--border); border-radius:8px; font-size:13px;"
+                        />
+                        <button class="primary-button" id="translateToSignBtn">Convert</button>
+                    </div>
+                </div>
+
+                <div id="signCardsContainer" class="sign-cards-grid"></div>
+
+                <div style="margin-top:20px; display:flex; justify-content:space-between; align-items:center;">
+                    <button class="secondary-button" id="speakSignTextBtn" style="display:none;">
+                        ♫ Speak Text
+                    </button>
+                    <span id="signLanguageStatusText" style="font-size:12px; color:var(--muted);"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI CONTEXTUAL ASSISTANT MODAL -->
+    <div class="aura-modal" id="assistantModal">
+        <div class="modal-backdrop" id="closeAssistantModalBackdrop"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <span class="panel-eyebrow">INTELLIGENT REASONING</span>
+                    <h3>AURA Contextual Assistant</h3>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span id="assistantSafetyBadge" class="live-badge">SAFE</span>
+                    <button class="modal-close" id="closeAssistantModalBtn">&times;</button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+                    <button class="secondary-button quick-prompt" data-prompt="What is around me?" style="padding:4px 10px; font-size:11px;">What is around me?</button>
+                    <button class="secondary-button quick-prompt" data-prompt="Is the path clear?" style="padding:4px 10px; font-size:11px;">Is the path clear?</button>
+                    <button class="secondary-button quick-prompt" data-prompt="Are there any hazards?" style="padding:4px 10px; font-size:11px;">Active hazards?</button>
+                    <button class="secondary-button quick-prompt" data-prompt="System status" style="padding:4px 10px; font-size:11px;">System status</button>
+                </div>
+
+                <div class="chat-container" id="assistantChatContainer">
+                    <div class="chat-bubble assistant">
+                        Hello! I am AURA. I monitor your surroundings in real time. Ask me about nearby objects, distances, or hazards.
+                    </div>
+                </div>
+
+                <div class="chat-input-row">
+                    <input
+                        type="text"
+                        id="assistantInput"
+                        placeholder="Ask AURA about your surroundings..."
+                    />
+                    <button class="primary-button" id="assistantSendBtn">Ask</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div class="aura-modal" id="settingsModal">
+        <div class="modal-backdrop" id="closeSettingsModalBackdrop"></div>
+        <div class="modal-content" style="max-width:540px;">
+            <div class="modal-header">
+                <div>
+                    <span class="panel-eyebrow">CONFIGURATION</span>
+                    <h3>AURA System Settings</h3>
+                </div>
+                <button class="modal-close" id="closeSettingsModalBtn">&times;</button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:18px;">
+                <div>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <label style="font-size:13px; font-weight:600; color:var(--text);">Danger Distance Threshold</label>
+                        <strong id="dangerDistVal" style="font-size:13px; color:var(--brown);">0.90 m</strong>
+                    </div>
+                    <input type="range" id="dangerDistRange" min="0.50" max="2.00" step="0.05" value="0.90" style="width:100%;" />
+                    <small style="color:var(--muted); font-size:11px;">Objects closer than this triggering approaching movement trigger immediate DANGER alerts.</small>
+                </div>
+
+                <div>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <label style="font-size:13px; font-weight:600; color:var(--text);">Caution Distance Threshold</label>
+                        <strong id="cautionDistVal" style="font-size:13px; color:var(--brown);">1.80 m</strong>
+                    </div>
+                    <input type="range" id="cautionDistRange" min="1.00" max="3.50" step="0.10" value="1.80" style="width:100%;" />
+                    <small style="color:var(--muted); font-size:11px;">Objects within this range alert CAUTION.</small>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid var(--border-light);">
+                    <div>
+                        <strong style="display:block; font-size:13px;">Voice Notifications</strong>
+                        <small style="color:var(--muted); font-size:11px;">Spoken audio announcements for safety and environment</small>
+                    </div>
+                    <input type="checkbox" id="voiceToggle" checked style="width:18px; height:18px; accent-color:var(--brown);" />
+                </div>
+
+                <div>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <label style="font-size:13px; font-weight:600; color:var(--text);">Voice Speech Rate</label>
+                        <strong id="voiceRateVal" style="font-size:13px; color:var(--brown);">185 wpm</strong>
+                    </div>
+                    <input type="range" id="voiceRateRange" min="120" max="250" step="5" value="185" style="width:100%;" />
+                </div>
+
+                <div>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <label style="font-size:13px; font-weight:600; color:var(--text);">Speech Volume</label>
+                        <strong id="speechVolumeVal" style="font-size:13px; color:var(--brown);">100%</strong>
+                    </div>
+                    <input type="range" id="speechVolumeRange" min="0.10" max="1.00" step="0.05" value="1.00" style="width:100%;" />
+                </div>
+
+                <div>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <label style="font-size:13px; font-weight:600; color:var(--text);">Periodic Scene Description Frequency</label>
+                        <strong id="announcementFreqVal" style="font-size:13px; color:var(--brown);">10 s</strong>
+                    </div>
+                    <input type="range" id="announcementFreqRange" min="4" max="30" step="1" value="10" style="width:100%;" />
+                    <small style="color:var(--muted); font-size:11px;">Frequency for automatic verbal scene overview during navigation.</small>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid var(--border-light);">
+                    <div>
+                        <strong style="display:block; font-size:13px;">Voice Command Recognition</strong>
+                        <small style="color:var(--muted); font-size:11px;">Allow microphone speech control (wake/queries)</small>
+                    </div>
+                    <input type="checkbox" id="voiceCommandsToggle" checked style="width:18px; height:18px; accent-color:var(--brown);" />
+                </div>
+
+                <!-- ACCESSIBILITY DISPLAY PREFERENCES -->
+                <div style="padding:12px; background:var(--cream); border-radius:10px; border:1px solid var(--border-light); display:flex; flex-direction:column; gap:10px;">
+                    <strong style="font-size:12px; letter-spacing:0.8px; color:var(--brown); text-transform:uppercase;">Visual Accessibility Modes</strong>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:13px;">High Contrast Mode</span>
+                        <input type="checkbox" id="highContrastToggle" style="width:18px; height:18px; accent-color:var(--brown);" />
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:13px;">Large Text Display</span>
+                        <input type="checkbox" id="largeTextToggle" style="width:18px; height:18px; accent-color:var(--brown);" />
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:13px;">Reduced Motion</span>
+                        <input type="checkbox" id="reducedMotionToggle" style="width:18px; height:18px; accent-color:var(--brown);" />
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid var(--border-light);">
+                    <div>
+                        <strong style="display:block; font-size:13px;">Sign Language Assist (Mode B)</strong>
+                        <small style="color:var(--muted); font-size:11px;">Enable Indian Sign Language secondary tab</small>
+                    </div>
+                    <input type="checkbox" id="signToggle" checked style="width:18px; height:18px; accent-color:var(--brown);" />
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+                    <button class="primary-button" id="saveSettingsBtn" style="width:100%;">Save Settings</button>
+                </div>
+                <div id="settingsStatusMsg" style="text-align:center; font-size:12px; color:var(--success);"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ACCESSIBLE ONBOARDING & VOICE TOUR MODAL -->
+    <div class="aura-modal" id="onboardingModal" role="dialog" aria-modal="true" aria-labelledby="onboardingModalTitle">
+        <div class="modal-backdrop" id="closeOnboardingModalBackdrop"></div>
+        <div class="modal-content" style="max-width:620px;">
+            <div class="modal-header">
+                <div>
+                    <span class="panel-eyebrow">ACCESSIBLE ONBOARDING</span>
+                    <h3 id="onboardingModalTitle">Welcome to AURA Navigation</h3>
+                </div>
+                <button class="modal-close" id="closeOnboardingModalBtn" aria-label="Close onboarding modal">&times;</button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
+                <p style="font-size:14px; line-height:1.5; color:var(--text);">
+                    AURA is designed to be fully voice-first for visually impaired individuals. The system announces obstacles, distances, positions, and movement directly through spoken audio.
+                </p>
+
+                <div style="background:var(--cream); padding:14px; border-radius:10px; border:1px solid var(--border-light);">
+                    <strong style="display:block; font-size:13px; margin-bottom:8px;">🔊 Step 1: Audio Test</strong>
+                    <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">Verify that speaker volume is clear and comfortable.</p>
+                    <button class="secondary-button" id="testAudioBtn">▶ Play Sample Announcement</button>
+                </div>
+
+                <div style="background:var(--cream); padding:14px; border-radius:10px; border:1px solid var(--border-light);">
+                    <strong style="display:block; font-size:13px; margin-bottom:8px;">🎙 Step 2: Voice Command Microphone Test</strong>
+                    <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">Test your browser speech recognition permissions.</p>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <button class="secondary-button" id="testMicBtn">🎙 Test Microphone</button>
+                        <span id="testMicFeedback" style="font-size:12px; color:var(--muted);">Click to speak...</span>
+                    </div>
+                </div>
+
+                <div style="background:var(--cream); padding:14px; border-radius:10px; border:1px solid var(--border-light);">
+                    <strong style="display:block; font-size:13px; margin-bottom:8px;">⌨ Step 3: Accessible Keyboard Shortcuts</strong>
+                    <ul style="font-size:12px; color:var(--text); list-style:disc; padding-left:20px; line-height:1.6;">
+                        <li><strong>Ctrl + Space</strong> or <strong>Space</strong>: Toggle Voice Listening</li>
+                        <li><strong>R</strong>: Repeat Last Spoken Announcement</li>
+                        <li><strong>D</strong>: Describe Surroundings</li>
+                        <li><strong>S</strong>: Start or Stop Navigation</li>
+                        <li><strong>Escape</strong>: Close any active modal</li>
+                    </ul>
+                </div>
+
+                <div style="background:var(--cream); padding:14px; border-radius:10px; border:1px solid var(--border-light);">
+                    <strong style="display:block; font-size:13px; margin-bottom:8px;">💬 Spoken Voice Commands You Can Say</strong>
+                    <p style="font-size:12px; line-height:1.6; color:var(--text);">
+                        "Start navigation", "Stop navigation", "Describe surroundings", "What is ahead", "What is on my left", "What is on my right", "What is approaching", "What objects are nearby", "Repeat", "Status", and "Help".
+                    </p>
+                </div>
+
+                <button class="primary-button" id="finishOnboardingBtn" style="width:100%; padding:12px;">Got It — Start AURA</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SAFETY EVENTS AUDIT LOG MODAL -->
+    <div class="aura-modal" id="eventsHistoryModal" role="dialog" aria-modal="true" aria-labelledby="eventsModalTitle">
+        <div class="modal-backdrop" id="closeEventsModalBackdrop"></div>
+        <div class="modal-content" style="max-width:680px;">
+            <div class="modal-header">
+                <div>
+                    <span class="panel-eyebrow">SAFETY AUDIT LOG</span>
+                    <h3 id="eventsModalTitle">All Recorded Safety Events</h3>
+                </div>
+                <button class="modal-close" id="closeEventsModalBtn" aria-label="Close safety events modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="display:flex; justify-content:space-between; margin-bottom:14px; align-items:center;">
+                    <span id="eventsTotalCount" style="font-size:12px; color:var(--muted);">Loading events...</span>
+                    <div style="display:flex; gap:8px;">
+                        <button class="secondary-button filter-event-btn active" data-filter="ALL" style="padding:4px 10px; font-size:11px;">All</button>
+                        <button class="secondary-button filter-event-btn" data-filter="DANGER" style="padding:4px 10px; font-size:11px; color:#FF3B30;">Danger Only</button>
+                        <button class="secondary-button filter-event-btn" data-filter="CAUTION" style="padding:4px 10px; font-size:11px; color:#FF9500;">Caution Only</button>
+                    </div>
+                </div>
+                <div id="modalEventsList" style="display:flex; flex-direction:column; gap:8px; max-height:380px; overflow-y:auto; padding:2px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICATIONS MODAL -->
+    <div class="aura-modal" id="notificationsModal" role="dialog" aria-modal="true" aria-labelledby="notificationsTitle">
+        <div class="modal-backdrop" id="closeNotificationsModalBackdrop"></div>
+        <div class="modal-content" style="max-width:480px;">
+            <div class="modal-header">
+                <div>
+                    <span class="panel-eyebrow">ALERTS</span>
+                    <h3 id="notificationsTitle">System Notifications</h3>
+                </div>
+                <button class="modal-close" id="closeNotificationsModalBtn" aria-label="Close notifications">&times;</button>
+            </div>
+            <div class="modal-body" id="notificationsBody">
+                <p style="font-size:13px; color:var(--muted); text-align:center; padding:20px;">No new alerts.</p>
+            </div>
+        </div>
+    </div>
 
 
             <!-- FOOTER -->

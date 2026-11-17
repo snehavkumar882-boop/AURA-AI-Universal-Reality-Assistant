@@ -204,24 +204,18 @@ def position_phrase(position):
 # ============================================================
 
 def calculate_movement(history):
-
-    if len(history) < 3:
-
+    clean = [v for v in history if v is not None and np.isfinite(v) and v > 0]
+    if len(clean) < 3:
         return "UNKNOWN"
 
-    values = list(history)
+    old_values = clean[:2]
+    recent_values = clean[-2:]
 
-    old_values = values[:2]
+    if not old_values or not recent_values:
+        return "UNKNOWN"
 
-    recent_values = values[-2:]
-
-    old_avg = np.mean(
-        old_values
-    )
-
-    recent_avg = np.mean(
-        recent_values
-    )
+    old_avg = float(np.mean(old_values))
+    recent_avg = float(np.mean(recent_values))
 
     change = (
         old_avg - recent_avg
@@ -628,11 +622,8 @@ def write_state(
     }
 
     try:
-
-        temp_file = (
-            STATE_FILE
-            + ".tmp"
-        )
+        os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+        temp_file = f"{STATE_FILE}.{os.getpid()}.{threading.get_ident()}.tmp"
 
         with open(
             temp_file,
@@ -1589,6 +1580,8 @@ def main():
             f"RF-DETR failed: {e}"
         )
 
+        write_state([], "ERROR")
+
         return
 
     print(
@@ -1627,6 +1620,8 @@ def main():
             "[AURA ERROR] "
             "Could not open camera."
         )
+
+        write_state([], "ERROR")
 
         return
 

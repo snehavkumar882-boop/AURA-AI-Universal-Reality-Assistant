@@ -1,211 +1,115 @@
 from collections import defaultdict, deque
 import numpy as np
 
+from .config import (
+    MOVEMENT_THRESHOLD,
+    MOVEMENT_HISTORY_SIZE,
+    MOVEMENT_CONFIRMATIONS
+)
+
 
 class MovementAnalyzer:
     """
     AURA stabilized movement analysis.
-
     Determines whether a tracked object is:
         - STABLE
         - APPROACHING
         - MOVING AWAY
+        - UNKNOWN
 
-    Movement is based on depth trends over time
-    and confirmation votes to reduce noisy predictions.
+    Evaluates metric depth trends over time with confirmation voting
+    to suppress noisy measurements.
     """
 
     def __init__(
         self,
-        history_size=9,
-        movement_threshold=6.0,
-        confirmations=2
+        history_size=MOVEMENT_HISTORY_SIZE,
+        movement_threshold=MOVEMENT_THRESHOLD,
+        confirmations=MOVEMENT_CONFIRMATIONS
     ):
         self.history_size = history_size
         self.movement_threshold = movement_threshold
         self.confirmations = confirmations
 
-        # Depth history for every tracked object
         self.depth_histories = defaultdict(
-            lambda: deque(
-                maxlen=self.history_size
-            )
+            lambda: deque(maxlen=self.history_size)
         )
-
-        # Current confirmed movement state
-        self.movement_status = defaultdict(
-            lambda: "STABLE"
-        )
-
-        # Recent movement evidence
+        self.movement_status = defaultdict(lambda: "STABLE")
         self.movement_votes = defaultdict(
-            lambda: deque(
-                maxlen=self.confirmations
-            )
+            lambda: deque(maxlen=self.confirmations)
         )
 
-    def update(self, track_id, depth, new_depth=True):
+    def update(self, track_id, distance, new_measurement=True):
         """
-        Update movement information for one tracked object.
+        Update movement status for a tracked object.
 
-        Args:
-            track_id: Tracking ID.
-            depth: Current stable/raw depth value.
-            new_depth: Whether this is a new depth measurement.
+        Parameters
+        ----------
+        track_id : int
+        distance : float or None
+            Physical distance in meters.
+        new_measurement : bool
 
-        Returns:
-            Confirmed movement state.
+        Returns
+        -------
+        str: "APPROACHING", "MOVING AWAY", "STABLE", or "UNKNOWN"
         """
-
-        if depth is None:
+        if distance is None or distance <= 0:
+            if len(self.depth_histories[track_id]) == 0:
+                return "UNKNOWN"
             return self.movement_status[track_id]
 
-        if new_depth:
-            self.depth_histories[
-                track_id
-            ].append(float(depth))
+        if new_measurement:
+            self.depth_histories[track_id].append(float(distance))
 
-        history = self.depth_histories[
-            track_id
-        ]
+        history = self.depth_histories[track_id]
 
-        movement = self.movement_status[
-            track_id
-        ]
+        # Filter valid finite positive values
+        values = [v for v in history if v is not None and np.isfinite(v) and v > 0]
+        if len(values) < 3:
+            return "UNKNOWN"
 
-        # Need enough history before calculating a trend
-        if (
-            new_depth
-            and len(history) >= 6
-        ):
+        split = max(1, len(values) // 2)
+        old_values = values[:split]
+        recent_values = values[-split:]
 
-            values = list(history)
+        if not old_values or not recent_values:
+            return "UNKNOWN"
 
-            # Older readings
-            old_values = values[:-3]
+        old_avg = float(np.mean(old_values))
+        recent_avg = float(np.mean(recent_values))
 
-            # Recent readings
-            recent_values = values[-3:]
+        # Decreasing distance (old_avg > recent_avg) means APPROACHING
+        change = old_avg - recent_avg
 
-            old_average = float(
-                np.mean(old_values)
-            )
+        if change > self.movement_threshold:
+            vote = "APPROACHING"
+        elif change < -self.movement_threshold:
+            vote = "MOVING AWAY"
+        else:
+            vote = "STABLE"
 
-            recent_average = float(
-                np.mean(recent_values)
-            )
+        self.movement_votes[track_id].append(vote)
+        votes = list(self.movement_votes[track_id])
 
-            # Positive trend = approaching
-            # Negative trend = moving away
-            trend = (
-                recent_average
-                - old_average
-            )
+        # Require confirmed votes
+        if len(votes) >= self.confirmations:
+            recent_votes = votes[-self.confirmations:]
+            if all(v == "APPROACHING" for v in recent_votes):
+                self.movement_status[track_id] = "APPROACHING"
+            elif all(v == "MOVING AWAY" for v in recent_votes):
+                self.movement_status[track_id] = "MOVING AWAY"
+            elif all(v == "STABLE" for v in recent_votes):
+                self.movement_status[track_id] = "STABLE"
+        else:
+            self.movement_status[track_id] = vote
 
-            if trend > self.movement_threshold:
-
-                self.movement_votes[
-                    track_id
-                ].append(
-                    "APPROACHING"
-                )
-
-            elif trend < -self.movement_threshold:
-
-                self.movement_votes[
-                    track_id
-                ].append(
-                    "MOVING AWAY"
-                )
-
-            else:
-
-                self.movement_votes[
-                    track_id
-                ].append(
-                    "STABLE"
-                )
-
-            votes = list(
-                self.movement_votes[
-                    track_id
-                ]
-            )
-
-            # Confirm only after enough matching votes
-            if len(votes) >= self.confirmations:
-
-                recent_votes = votes[
-                    -self.confirmations:
-                ]
-
-                if all(
-                    vote == "APPROACHING"
-                    for vote in recent_votes
-                ):
-
-                    movement = "APPROACHING"
-
-                elif all(
-                    vote == "MOVING AWAY"
-                    for vote in recent_votes
-                ):
-
-                    movement = "MOVING AWAY"
-
-                elif all(
-                    vote == "STABLE"
-                    for vote in recent_votes
-                ):
-
-                    movement = "STABLE"
-
-                # Mixed votes:
-                # keep previous confirmed state
-
-            self.movement_status[
-                track_id
-            ] = movement
-
-        return movement
-
-    def get_history(self, track_id):
-        """
-        Return depth history for a tracked object.
-        """
-
-        return list(
-            self.depth_histories[
-                track_id
-            ]
-        )
+        return self.movement_status[track_id]
 
     def get_status(self, track_id):
-        """
-        Return the current confirmed movement.
-        """
-
-        return self.movement_status[
-            track_id
-        ]
+        return self.movement_status[track_id]
 
     def clear_track(self, track_id):
-        """
-        Remove movement history when an object
-        disappears permanently.
-        """
-
-        self.depth_histories.pop(
-            track_id,
-            None
-        )
-
-        self.movement_status.pop(
-            track_id,
-            None
-        )
-
-        self.movement_votes.pop(
-            track_id,
-            None
-        )
+        self.depth_histories.pop(track_id, None)
+        self.movement_status.pop(track_id, None)
+        self.movement_votes.pop(track_id, None)

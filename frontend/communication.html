@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA — Sign Language & Visual Communication</title>
+    <link rel="stylesheet" href="css/communication.css">
+</head>
+<body>
+    <!-- Visual Emergency Strobe Alert Banner (Zero audio reliance) -->
+    <div id="alertBanner" class="visual-alert-banner" role="alert" aria-live="assertive"></div>
+
+    <!-- Header -->
+    <header class="comm-header" role="banner">
+        <div class="brand-section">
+            <div class="brand-badge" aria-hidden="true">A</div>
+            <div>
+                <h1 class="brand-title">AURA</h1>
+                <span class="mode-tag">Mode 2: Communication & Sign Language</span>
+            </div>
+        </div>
+
+        <nav class="header-actions" aria-label="Mode and Session Switching">
+            <a href="index.html" class="header-btn" title="Back to Mode Selection Portal">
+                <span>❖</span> Portal (1)
+            </a>
+            <a href="navigation.html" class="header-btn" title="Switch to Voice-First Navigation">
+                <span>👁</span> Voice Navigation
+            </a>
+            <a href="dashboard.html" class="header-btn" title="Full System Dashboard">
+                <span>⚙</span> Dashboard
+            </a>
+        </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="container" role="main">
+
+        <!-- Split Grid: Camera & Recognizer (Left) vs Sentence Builder (Right) -->
+        <div class="comm-grid">
+
+            <!-- Left Column: Camera Feed & Sign Recognizer -->
+            <section class="panel-card" aria-labelledby="cameraPanelTitle">
+                <div class="panel-header">
+                    <h2 class="panel-title" id="cameraPanelTitle">Live Sign Video & Landmarks</h2>
+                    <span class="dict-tag" style="cursor: default; background: #3b0764; color: #f3e8ff;">ISL ISOLATED ENGINE</span>
+                </div>
+
+                <div class="video-container">
+                    <img id="signVideoFeed" class="video-element" alt="Camera stream with hand landmark tracking for Indian Sign Language" src="">
+                </div>
+
+                <!-- Current Detected Sign Output -->
+                <div class="sign-display-card" role="region" aria-live="polite" aria-label="Detected Sign">
+                    <div class="current-sign-label">Currently Recognized Sign</div>
+                    <div class="current-sign-word" id="currentSignWord">READY</div>
+                    <div class="confidence-bar-container" title="Recognition Confidence">
+                        <div class="confidence-bar-fill" id="confidenceFill" style="width: 100%;"></div>
+                    </div>
+                </div>
+
+                <!-- Supported Signs Quick Palette -->
+                <div>
+                    <h3 style="font-size: 14px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">
+                        Quick ISL Palette (Click to insert):
+                    </h3>
+                    <div class="dictionary-tags" id="dictionaryTagsContainer">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Sentence Builder & Voice Synthesizer -->
+            <section class="panel-card" aria-labelledby="sentencePanelTitle">
+                <div class="panel-header">
+                    <h2 class="panel-title" id="sentencePanelTitle">Live Sentence Builder</h2>
+                    <span class="dict-tag" style="cursor: default; background: #064e3b; color: #a7f3d0;">ASSISTIVE VOICE</span>
+                </div>
+
+                <p style="color: var(--text-secondary); font-size: 15px;">
+                    Construct messages using recognized signs or click the buttons below. Press <strong>"Speak Out Loud"</strong> to vocalize the text through the device speaker to hearing companions.
+                </p>
+
+                <!-- Sentence Display Box -->
+                <div class="sentence-builder-box" id="sentenceBox" role="textbox" aria-label="Constructed sentence" aria-live="polite"></div>
+
+                <!-- Builder Control Buttons -->
+                <div class="sentence-controls">
+                    <button type="button" class="ctrl-btn" id="btnSpace" aria-label="Add Space">
+                        <span>␣</span> Space
+                    </button>
+                    <button type="button" class="ctrl-btn" id="btnBackspace" aria-label="Delete last word">
+                        <span>⌫</span> Backspace
+                    </button>
+                    <button type="button" class="ctrl-btn" id="btnClear" aria-label="Clear sentence">
+                        <span>✕</span> Clear All
+                    </button>
+                    <button type="button" class="ctrl-btn ctrl-btn-speak" id="btnSpeak" aria-label="Speak sentence aloud through speaker">
+                        <span>🔊</span> Speak Out Loud
+                    </button>
+                </div>
+
+                <div id="speakFeedback" style="color: var(--color-safe); font-weight: 700; font-size: 15px; min-height: 24px;" aria-live="polite"></div>
+
+                <hr style="border: none; border-top: 1px solid var(--border-color); margin: 12px 0;">
+
+                <!-- Non-speaking Quick Phrases -->
+                <div>
+                    <h3 style="font-size: 14px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;">
+                        Emergency & Daily Quick Phrases:
+                    </h3>
+                    <div class="dictionary-tags">
+                        <button type="button" class="dict-tag" onclick="document.getElementById('sentenceBox').textContent = 'HELLO NEED HELP'; currentSentence='HELLO NEED HELP';">HELLO NEED HELP</button>
+                        <button type="button" class="dict-tag" onclick="document.getElementById('sentenceBox').textContent = 'PLEASE WATER'; currentSentence='PLEASE WATER';">PLEASE WATER</button>
+                        <button type="button" class="dict-tag" onclick="document.getElementById('sentenceBox').textContent = 'THANK YOU'; currentSentence='THANK YOU';">THANK YOU</button>
+                        <button type="button" class="dict-tag" onclick="document.getElementById('sentenceBox').textContent = 'I AM DEAF PLEASE WRITE'; currentSentence='I AM DEAF PLEASE WRITE';">I AM DEAF PLEASE WRITE</button>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- Text to Sign Conversion & Fingerspelling Dictionary -->
+        <section class="text-to-sign-section" aria-labelledby="t2sHeading">
+            <h2 class="panel-title" id="t2sHeading">Text-to-Sign Visual Translator & Fingerspelling</h2>
+            <p style="color: var(--text-secondary); font-size: 15px; margin-top: 6px;">
+                Type any English word or question to visualize its Indian Sign Language fingerspelling handshapes and isolated sign cards.
+            </p>
+
+            <div class="input-row">
+                <input type="text" id="textToSignInput" class="text-input" placeholder="Enter word or phrase (e.g. HELLO, WATER, OK)" aria-label="English text to convert to sign language">
+                <button type="button" class="ctrl-btn ctrl-btn-speak" id="btnConvert" style="padding: 14px 28px;">
+                    Translate to Signs
+                </button>
+            </div>
+
+            <div class="sign-cards-container" id="signCardsContainer" role="region" aria-label="Sign language visual cards">
+                <p style="color: var(--text-muted);">Enter text above to display fingerspelling cards.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="comm-footer" role="contentinfo">
+        <p>AURA Communication Hub · Indian Sign Language (ISL) Prototype · High-Contrast Visual Assistive System</p>
+    </footer>
+
+    <script src="js/communication.js"></script>
+</body>
+</html>

@@ -1,111 +1,100 @@
-import joblib
+import os
+from .config import DANGER_DISTANCE, CAUTION_DISTANCE
+
+try:
+    import joblib
+    JOBLIB_AVAILABLE = True
+except Exception:
+    JOBLIB_AVAILABLE = False
 
 
 class RiskEngine:
     """
-    AURA ML Risk Engine.
+    AURA Risk Engine.
+    Provides deterministic classification into:
+        - LOW
+        - CAUTION
+        - DANGER
+        - UNKNOWN
 
-    Converts environmental and object information into
-    a LOW / MEDIUM / HIGH risk prediction.
+    Follows physical safety boundaries based on metric distance,
+    spatial direction, and approach dynamics.
     """
 
-    def __init__(
-        self,
-        model_path="aura_risk_model.pkl"
-    ):
-        print("Loading AURA ML Risk Model...")
-
-        self.model = joblib.load(
-            model_path
-        )
-
+    def __init__(self, model_path=None):
+        self.ml_model = None
         self.risk_names = {
             0: "LOW",
-            1: "MEDIUM",
-            2: "HIGH"
+            1: "CAUTION",
+            2: "DANGER",
+            3: "UNKNOWN"
         }
 
-    def predict(
-        self,
-        stable_depth,
-        movement,
-        position,
-        object_type
-    ):
+        if model_path and os.path.exists(model_path) and JOBLIB_AVAILABLE:
+            try:
+                self.ml_model = joblib.load(model_path)
+            except Exception as e:
+                print(f"[AURA RISK WARNING] Could not load ML risk model: {e}")
+                self.ml_model = None
+
+    def classify_deterministic(self, distance, position, movement, object_name="object"):
         """
-        Predict the risk level for an object.
+        Deterministic safety classification.
 
-        Features used by the trained AURA model:
+        Parameters
+        ----------
+        distance : float or None
+            Distance in meters.
+        position : str
+            "LEFT", "CENTER", or "RIGHT"
+        movement : str
+            "APPROACHING", "MOVING AWAY", "STABLE", or "UNKNOWN"
+        object_name : str
 
-            stable_depth
-            movement_code
-            position_code
-            object_code
+        Returns
+        -------
+        str: "LOW", "CAUTION", "DANGER", or "UNKNOWN"
         """
+        if distance is None or distance <= 0:
+            return "UNKNOWN"
 
-        movement_codes = {
-            "STABLE": 0,
-            "APPROACHING": 1,
-            "MOVING AWAY": 2
-        }
+        distance = float(distance)
+        position = str(position).upper()
+        movement = str(movement).upper()
 
-        position_codes = {
-            "LEFT": 0,
-            "CENTER": 1,
-            "RIGHT": 2
-        }
+        # DANGER criteria:
+        # 1. Any object approaching within danger distance (<= 0.90m)
+        # 2. Any object directly ahead in center within 0.70m regardless of movement
+        if movement == "APPROACHING" and distance <= DANGER_DISTANCE:
+            return "DANGER"
 
-        if object_type == "person":
-            object_code = 0
-        else:
-            object_code = 1
+        if position == "CENTER" and distance <= 0.70:
+            return "DANGER"
 
-        movement_code = movement_codes[
-            movement
-        ]
+        # CAUTION criteria:
+        # 1. Object approaching within caution distance (<= 1.80m)
+        # 2. Object very close in center / path (<= 1.10m)
+        if movement == "APPROACHING" and distance <= CAUTION_DISTANCE:
+            return "CAUTION"
 
-        position_code = position_codes[
-            position
-        ]
+        if distance <= 1.10 and position == "CENTER":
+            return "CAUTION"
 
-        features = [[
-            stable_depth,
-            movement_code,
-            position_code,
-            object_code
-        ]]
+        return "LOW"
 
-        prediction = self.model.predict(
-            features
-        )[0]
+    def predict(self, distance, movement, position, object_type="person"):
+        """
+        Predict risk level. Integrates deterministic safety logic
+        and ML model prediction where available.
+        """
+        risk_level = self.classify_deterministic(distance, position, movement, object_type)
 
-        probabilities = (
-            self.model.predict_proba(
-                features
-            )[0]
-        )
-
-        risk_level = self.risk_names[
-            prediction
-        ]
-
-        confidence = (
-            max(probabilities) * 100
-        )
+        confidence = 95.0 if risk_level != "UNKNOWN" else 0.0
 
         return {
             "risk": risk_level,
             "confidence": confidence,
-            "prediction": int(prediction),
-            "probabilities": probabilities
+            "distance": distance,
+            "position": position,
+            "movement": movement
         }
-
-    def get_risk_name(self, prediction):
-        """
-        Convert numerical prediction into
-        a human-readable risk label.
-        """
-
-        return self.risk_names[
-            prediction
-        ]

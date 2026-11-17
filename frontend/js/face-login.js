@@ -243,6 +243,13 @@ document.addEventListener("DOMContentLoaded", function () {
                             user.phone || ""
                         );
 
+                        if (data.token) {
+                            sessionStorage.setItem(
+                                "aura_token",
+                                data.token
+                            );
+                        }
+
 
                         // ---------------------------------------------
                         // SUCCESS MESSAGE
