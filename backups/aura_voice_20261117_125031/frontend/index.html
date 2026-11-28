@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA — Accessible Entry Portal & Mode Chooser</title>
+    <link rel="stylesheet" href="css/login.css">
+</head>
+
+<body>
+    <!-- Screen Reader Live Region -->
+    <div id="portalAriaLive" class="sr-only" aria-live="polite" role="status" style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;"></div>
+
+    <main class="page">
+        <div class="portal-wrapper">
+
+            <!-- Accessibility Toolbar -->
+            <header class="accessibility-toolbar" role="region" aria-label="Accessibility Assistance">
+                <button type="button" class="toolbar-btn" id="audioIntroBtn" aria-label="Hear Spoken Orientation Instructions (Press Key A)">
+                    <span>🔊</span> Spoken Audio Guide (A)
+                </button>
+                <div style="font-size: 13px; color: var(--muted); font-weight: 600;">
+                    Shortcuts: <kbd>1</kbd> Navigation · <kbd>2</kbd> Communication · <kbd>L</kbd> Sign In
+                </div>
+            </header>
+
+            <!-- Mode Selection Section -->
+            <section class="portal-card" aria-labelledby="portalHeading">
+                <div class="brand">
+                    <div class="brand-mark" aria-hidden="true">A</div>
+                    <span>AURA</span>
+                </div>
+
+                <div class="heading">
+                    <p class="eyebrow">AI UNIVERSAL REALITY ASSISTANT</p>
+                    <h1 id="portalHeading">Select Your Accessibility Mode</h1>
+                    <p class="subtitle">
+                        Choose your primary accessibility experience or sign in to synchronize personal thresholds.
+                    </p>
+                </div>
+
+                <!-- Mode Cards Grid -->
+                <div class="mode-grid" role="region" aria-label="Experience Mode Chooser">
+                    <!-- Mode 1: Navigation -->
+                    <a href="navigation.html" class="mode-card" id="modeNavCard" aria-label="Mode 1: AURA Voice-First Navigation for visually impaired users. Press Key 1 or N to launch.">
+                        <div>
+                            <span class="mode-card-badge badge-mode-a">Mode 1 · Voice-First</span>
+                            <h2>AURA Navigation</h2>
+                            <p>
+                                Non-visual environmental awareness designed for visually impaired users. Hands-free spoken descriptions, obstacle distance estimation, urgent hazard audio alerts, and natural voice assistant.
+                            </p>
+                        </div>
+                        <div class="mode-action-btn">
+                            <span>▶</span> Launch Voice Navigation (1 / N)
+                        </div>
+                    </a>
+
+                    <!-- Mode 2: Communication -->
+                    <a href="communication.html" class="mode-card" id="modeCommCard" aria-label="Mode 2: AURA Text-First Sign Language and Visual Communication for deaf and non-speaking users. Press Key 2 or C to launch.">
+                        <div>
+                            <span class="mode-card-badge badge-mode-b">Mode 2 · Text & Visual</span>
+                            <h2>AURA Communication</h2>
+                            <p>
+                                Visual-first interface with zero audio reliance for deaf, hard-of-hearing, and non-speaking users. Indian Sign Language (ISL) recognition, live sentence builder with vocalization, and text-to-sign dictionary.
+                            </p>
+                        </div>
+                        <div class="mode-action-btn">
+                            <span>✋</span> Launch Communication (2 / C)
+                        </div>
+                    </a>
+                </div>
+
+                <!-- If Logged In: Quick Session Panel -->
+                <div id="loggedInPanel" class="logged-in-box" style="display: none;" role="region" aria-label="Current User Session">
+                    <div>
+                        <strong id="sessionGreeting">Welcome back!</strong>
+                        <p id="sessionDetails">Your profile and custom safety thresholds are active.</p>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <a href="dashboard.html" class="toolbar-btn" style="background: var(--brown-dark); color: #fff;">
+                            Open Dashboard
+                        </a>
+                        <button type="button" class="toolbar-btn" id="portalLogoutBtn">
+                            Sign Out
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Authentication Section -->
+                <div id="authSection" style="margin-top: 32px; border-top: 1px solid var(--border); padding-top: 28px;">
+                    <h3 style="font-family: Georgia, serif; font-size: 20px; margin-bottom: 8px; color: var(--brown-dark);">
+                        Sign In to Personalize AURA
+                    </h3>
+                    <p style="font-size: 13px; color: var(--muted); margin-bottom: 20px;">
+                        Save your custom warning distance thresholds, speech rate, and sign preferences.
+                    </p>
+
+                    <!-- Login Form -->
+                    <form id="loginForm" aria-label="Account Login">
+                        <div class="field">
+                            <label for="username">User ID</label>
+                            <input
+                                type="text"
+                                id="username"
+                                name="username"
+                                placeholder="Enter your User ID"
+                                autocomplete="username"
+                                required
+                                aria-required="true"
+                            >
+                        </div>
+
+                        <div class="field">
+                            <label for="password">Password</label>
+                            <div class="password-wrapper">
+                                <input
+                                    type="password"
+                                    id="password"
+                                    name="password"
+                                    placeholder="Enter your password"
+                                    autocomplete="current-password"
+                                    required
+                                    aria-required="true"
+                                >
+                                <button type="button" class="show-button" id="showPassword" aria-label="Toggle password visibility">
+                                    Show
+                                </button>
+                            </div>
+                        </div>
+
+                        <p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
+
+                        <button type="submit" class="primary-button" id="loginButton">
+                            Sign In
+                        </button>
+                    </form>
+
+                    <div class="divider">
+                        <span>OR BIOMETRIC</span>
+                    </div>
+
+                    <button type="button" class="face-button" id="faceLoginButton" aria-label="Login with Facial Biometrics">
+                        <span class="face-icon">◉</span> Login with Face ID
+                    </button>
+
+                    <div class="create-account">
+                        <span>New to AURA?</span>
+                        <button type="button" id="createAccountButton">Create an Account</button>
+                    </div>
+                </div>
+
+                <p class="security-note">
+                    AURA Accessibility System · University Research Prototype · Designed for Non-Visual & Non-Auditory Independence
+                </p>
+            </section>
+        </div>
+    </main>
+
+    <script src="js/login.js"></script>
+    <script src="js/voice_gateway.js"></script>
+</body>
+</html>

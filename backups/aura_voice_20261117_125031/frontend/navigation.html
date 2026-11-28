@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA — Voice-First Navigation</title>
+    <link rel="stylesheet" href="css/navigation.css">
+</head>
+<body>
+    <!-- Accessibility Skip Link -->
+    <a href="#mainControls" class="skip-link">Skip to Navigation Controls</a>
+
+    <!-- Screen Reader Live Region -->
+    <div id="liveAriaRegion" class="sr-only" aria-live="assertive" role="status" style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;"></div>
+
+    <!-- Header & Mode Navigation -->
+    <header class="nav-header" role="banner">
+        <div class="brand-section">
+            <div class="brand-badge" aria-hidden="true">A</div>
+            <div>
+                <h1 class="brand-title">AURA</h1>
+                <span class="mode-tag">Mode 1: Voice-First Navigation</span>
+            </div>
+        </div>
+
+        <nav class="header-actions" aria-label="Mode and Session Switching">
+            <a href="index.html" class="header-btn" title="Back to Mode Selection Portal (Key 1)">
+                <span>❖</span> Portal (1)
+            </a>
+            <a href="communication.html" class="header-btn" title="Switch to Sign Language Communication (Key 2)">
+                <span>✋</span> Communication (2)
+            </a>
+            <a href="dashboard.html" class="header-btn" title="Full System Dashboard">
+                <span>⚙</span> Dashboard
+            </a>
+        </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="container" id="mainContent" role="main">
+
+        <!-- System Safety Status Banner -->
+        <section class="status-banner" aria-labelledby="statusTitle">
+            <div class="status-left">
+                <div class="status-indicator offline" id="statusIndicator" aria-hidden="true"></div>
+                <div class="status-text-block">
+                    <h2 id="statusTitle">Vision Pipeline Standby</h2>
+                    <p id="statusSubtitle">Press Spacebar to activate real-time navigation</p>
+                </div>
+            </div>
+            <div>
+                <span class="badge badge-info" id="modeBadge">VOICE-FIRST MOBILITY</span>
+            </div>
+        </section>
+
+        <!-- Primary Action Controls -->
+        <section class="controls-grid" id="mainControls" aria-label="Navigation Controls">
+            <button class="hero-btn btn-toggle-nav" id="toggleNavBtn" aria-label="Start Navigation. Shortcut: Spacebar">
+                <span class="btn-icon" aria-hidden="true">▶</span>
+                <span id="toggleNavText">Start Navigation (Space)</span>
+            </button>
+
+            <button class="hero-btn btn-secondary-action" id="voiceQueryBtn" aria-label="Ask AURA Voice Assistant. Shortcut: Key M">
+                <span class="btn-icon" aria-hidden="true">🎙</span>
+                <span>Ask AURA (M)</span>
+            </button>
+
+            <button class="hero-btn btn-secondary-action" id="repeatBtn" aria-label="Repeat Last Spoken Announcement. Shortcut: Key R">
+                <span class="btn-icon" aria-hidden="true">↺</span>
+                <span>Repeat Announcement (R)</span>
+            </button>
+
+            <button class="hero-btn btn-secondary-action" id="describeBtn" aria-label="Describe Surroundings. Shortcut: Key S">
+                <span class="btn-icon" aria-hidden="true">👁</span>
+                <span>Describe Scene (S)</span>
+            </button>
+        </section>
+
+        <!-- Current Spoken Announcement Card -->
+        <section class="announcement-card" aria-labelledby="announcementHeading">
+            <div class="card-header">
+                <h3 class="card-title" id="announcementHeading">Current Announcement</h3>
+                <span class="badge badge-info" id="announcementPriority">ACTIVE VOICE</span>
+            </div>
+            <div class="announcement-box" role="region" aria-live="polite">
+                <p class="announcement-text" id="latestAnnouncementText">System in standby. Press Spacebar or click "Start Navigation" above to begin spatial awareness.</p>
+            </div>
+            <p class="announcement-meta" id="latestAnnouncementMeta">Awaiting start command</p>
+        </section>
+
+        <!-- Collapsible Camera Preview (Designed for Sighted Companions / Verification) -->
+        <section class="camera-helper-section" aria-label="Visual Feed for Sighted Companions">
+            <button class="camera-toggle-header" id="toggleCameraBtn" aria-expanded="false" aria-controls="cameraBody">
+                <span>📹 Companion Camera Feed (Sighted Helper Preview — Key C)</span>
+                <span id="cameraToggleIcon" aria-hidden="true">▼</span>
+            </button>
+            <div class="camera-body" id="cameraBody">
+                <p style="color: var(--text-secondary); margin-bottom: 14px; font-size: 14px;">
+                    This real-time annotated video stream is provided for sighted companions, educators, and faculty reviewers. AURA voice navigation operates fully without visual interaction.
+                </p>
+                <div class="camera-stream-wrapper">
+                    <img id="cameraFeed" class="camera-stream-img" alt="Real-time camera feed with object detection boxes and depth metrics" src="">
+                </div>
+            </div>
+        </section>
+
+        <!-- Announcement History Log -->
+        <section class="history-section" aria-labelledby="historyHeading">
+            <h3 class="card-title" id="historyHeading">Recent Spatial Alerts & Log</h3>
+            <ul class="history-list" id="historyList" role="log" aria-relevant="additions">
+                <li class="history-item info">
+                    <span>AURA Voice Navigation initialized.</span>
+                    <span class="badge badge-info">INFO</span>
+                </li>
+            </ul>
+        </section>
+
+    </main>
+
+    <!-- Keyboard Shortcuts Help Footer -->
+    <footer class="shortcuts-footer" role="contentinfo">
+        <strong>Accessible Keyboard Navigation:</strong>
+        <div class="shortcuts-grid">
+            <div><kbd>Space</kbd> Start / Stop Navigation</div>
+            <div><kbd>M</kbd> Ask AURA Voice Assistant</div>
+            <div><kbd>R</kbd> Repeat Announcement</div>
+            <div><kbd>S</kbd> Describe Surroundings</div>
+            <div><kbd>C</kbd> Toggle Camera Preview</div>
+            <div><kbd>H</kbd> Voice Help</div>
+            <div><kbd>1</kbd> Return to Portal</div>
+            <div><kbd>2</kbd> Mode 2 (Sign Language)</div>
+        </div>
+    </footer>
+
+    <script src="js/navigation.js"></script>
+    <script src="js/voice_gateway.js"></script>
+</body>
+</html>

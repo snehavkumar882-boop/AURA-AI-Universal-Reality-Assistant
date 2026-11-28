@@ -1,0 +1,46 @@
+[
+    {
+        "track_id": 12,
+        "object": "person",
+        "position": "LEFT",
+        "movement": "APPROACHING",
+        "risk": "CAUTION",
+        "distance": 1.7,
+        "message": "Warning: Person approaching from left at 1.7m.",
+        "timestamp": 1795500743.473442,
+        "time_str": "2026-11-24 11:42:23"
+    },
+    {
+        "track_id": 8,
+        "object": "person",
+        "position": "RIGHT",
+        "movement": "APPROACHING",
+        "risk": "CAUTION",
+        "distance": 1.74,
+        "message": "Warning: Person approaching from right at 1.7m.",
+        "timestamp": 1795500800.2327302,
+        "time_str": "2026-11-24 11:43:20"
+    },
+    {
+        "track_id": 16,
+        "object": "person",
+        "position": "LEFT",
+        "movement": "APPROACHING",
+        "risk": "CAUTION",
+        "distance": 1.46,
+        "message": "Warning: Person approaching from left at 1.5m.",
+        "timestamp": 1795500882.545228,
+        "time_str": "2026-11-24 11:44:42"
+    },
+    {
+        "track_id": 18,
+        "object": "person",
+        "position": "RIGHT",
+        "movement": "APPROACHING",
+        "risk": "CAUTION",
+        "distance": 1.39,
+        "message": "Warning: Person approaching from right at 1.4m.",
+        "timestamp": 1795500886.1502469,
+        "time_str": "2026-11-24 11:44:46"
+    }
+]

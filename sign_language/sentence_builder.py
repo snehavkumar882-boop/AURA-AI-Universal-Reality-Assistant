@@ -49,6 +49,7 @@ class SentenceBuilder:
             # Different gestures can be emitted immediately.
             # The neutral/UNKNOWN transition handles repeated gestures.
             if detected_sign != self.last_emitted_sign:
+                now = time.time()
                 self._handle_sign_action(detected_sign)
                 self.last_emitted_sign = detected_sign
                 self.last_emit_time = now

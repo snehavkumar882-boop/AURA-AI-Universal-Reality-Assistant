@@ -1,0 +1,62 @@
+##### 1. make auto-load of models/isl_model.pkl opt-in
+patched: model now loads only when AURA_USE_ISL_MODEL=1
+    def __init__(self, confidence_threshold=0.65, model_path=None, smoothing_window=5):
+        self.confidence_threshold = confidence_threshold
+        self.external_model = None
+        self.smoothing_window = smoothing_window
+        self.history = deque(maxlen=smoothing_window)
+
+        if model_path is None:
+            default_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "models", "isl_model.pkl"))
+            if os.path.exists(default_path) and os.environ.get("AURA_USE_ISL_MODEL") == "1":
+                model_path = default_path
+
+        self.model_path = model_path
+        if model_path and os.path.exists(model_path):
+            self.load_model(model_path)
+
+
+##### 2. set the unverified model aside (not deleted)
+moved to models/isl_model.pkl.unverified
+
+##### 3. what the training data was
+total 1552
+drwxr-xr-x@ 3 snehavijay  staff      96 Nov 23 11:23 .
+drwxr-xr-x@ 7 snehavijay  staff     224 Nov 23 11:23 ..
+-rw-r--r--@ 1 snehavijay  staff  790996 Nov 23 11:23 signs_dataset.json
+-rw-r--r--@ 1 snehavijay  staff  790996 Nov 23 11:23 training/data/signs_dataset.json
+
+##### 4. tests (full suite)
+    self.tracker = sv.ByteTrack(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 64 passed, 6 warnings in 9.60s ========================
+
+##### 5. MEDIAPIPE DRY RUN (changes nothing)
+Collecting absl-py~=2.3 (from mediapipe)
+  Using cached absl_py-2.5.1-py3-none-any.whl.metadata (3.3 kB)
+Requirement already satisfied: certifi in ./ac/lib/python3.11/site-packages (from mediapipe) (2026.7.22)
+Requirement already satisfied: numpy in ./ac/lib/python3.11/site-packages (from mediapipe) (2.4.6)
+Collecting sounddevice~=0.5 (from mediapipe)
+  Using cached sounddevice-0.5.6-py3-none-macosx_10_6_x86_64.macosx_10_6_universal2.whl.metadata (1.4 kB)
+Collecting flatbuffers~=25.9 (from mediapipe)
+  Using cached flatbuffers-25.12.19-py2.py3-none-any.whl.metadata (1.0 kB)
+Collecting opencv-contrib-python (from mediapipe)
+  Using cached opencv_contrib_python-5.1.0.95-cp37-abi3-macosx_15_0_arm64.whl.metadata (20 kB)
+Requirement already satisfied: matplotlib in ./ac/lib/python3.11/site-packages (from mediapipe) (3.11.2)
+Collecting cffi (from sounddevice~=0.5->mediapipe)
+  Using cached cffi-2.1.1-cp311-cp311-macosx_11_0_arm64.whl.metadata (2.5 kB)
+Collecting pycparser (from cffi->sounddevice~=0.5->mediapipe)
+  Using cached pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+Requirement already satisfied: contourpy>=1.0.1 in ./ac/lib/python3.11/site-packages (from matplotlib->mediapipe) (1.3.3)
+Requirement already satisfied: cycler>=0.10 in ./ac/lib/python3.11/site-packages (from matplotlib->mediapipe) (0.12.1)
+Requirement already satisfied: fonttools>=4.28.2 in ./ac/lib/python3.11/site-packages (from matplotlib->mediapipe) (4.65.0)
+Requirement already satisfied: kiwisolver>=1.3.1 in ./ac/lib/python3.11/site-packages (from matplotlib->mediapipe) (1.5.1)
+Requirement already satisfied: packaging>=20.0 in ./ac/lib/python3.11/site-packages (from matplotlib->mediapipe) (26.3)
+Requirement already satisfied: pillow>=9 in ./ac/lib/python3.11/site-packages (from matplotlib->mediapipe) (12.3.0)
+Requirement already satisfied: pyparsing>=3 in ./ac/lib/python3.11/site-packages (from matplotlib->mediapipe) (3.3.2)
+Requirement already satisfied: python-dateutil>=2.7 in ./ac/lib/python3.11/site-packages (from matplotlib->mediapipe) (2.9.0.post0)
+Requirement already satisfied: six>=1.5 in ./ac/lib/python3.11/site-packages (from python-dateutil>=2.7->matplotlib->mediapipe) (1.17.0)
+Would install absl-py-2.5.1 cffi-2.1.1 flatbuffers-25.12.19 mediapipe-1.2.3 opencv-contrib-python-5.1.0.95 pycparser-3.12 sounddevice-0.5.6
+
+DONE - attach aura_fix1.txt

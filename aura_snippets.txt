@@ -1,0 +1,437 @@
+=== A. speechSynthesis anywhere except the voice_gateway guard
+frontend/js/login.js:39:        if ("speechSynthesis" in window) {
+frontend/js/login.js:40:            window.speechSynthesis.cancel();
+frontend/js/login.js:41:            const utterance = new SpeechSynthesisUtterance(ORIENTATION_SPEECH);
+frontend/js/login.js:43:            window.speechSynthesis.speak(utterance);
+frontend/js/login.js:78:            if ("speechSynthesis" in window) {
+frontend/js/login.js:79:                window.speechSynthesis.speak(new SpeechSynthesisUtterance("You have been signed out."));
+frontend/js/login.js:147:                    if ("speechSynthesis" in window) {
+frontend/js/login.js:148:                        window.speechSynthesis.speak(new SpeechSynthesisUtterance(`Welcome back ${user.full_name || user.username}.`));
+frontend/js/dashboard.js:98:        if ("speechSynthesis" in window) {
+frontend/js/dashboard.js:101:                window.speechSynthesis.cancel();
+frontend/js/dashboard.js:104:            const utterance = new SpeechSynthesisUtterance(text);
+frontend/js/dashboard.js:111:            window.speechSynthesis.speak(utterance);
+frontend/js/dashboard.js:160:            if (audioMuted && "speechSynthesis" in window) {
+frontend/js/dashboard.js:161:                window.speechSynthesis.cancel();
+=== B. which pages load which scripts
+frontend/index.html:159:    <script src="js/login.js"></script>
+frontend/index.html:160:    <script src="js/voice_gateway.js"></script>
+frontend/dashboard.html:881:    <script src="./js/dashboard.js"></script>
+frontend/navigation.html:135:    <script src="js/navigation.js"></script>
+frontend/navigation.html:136:    <script src="js/voice_gateway.js"></script>
+frontend/communication.html:149:    <script src="js/communication.js"></script>
+=== C. voice_gateway.js lines 40-60
+    if (/\b(open|show|toggle)\s+camera\b|\bstart\s+(camera|navigation)\b|\b(start|begin|activate)\b/.test(c)) return "START";
+    if (/\b(close|hide)\s+camera\b|\bstop\s+(camera|navigation)\b|\b(stop|halt|pause|shut|emergency)\b/.test(c)) return "STOP";
+    if (/\bcamera\b/.test(c)) return "CAMERA";
+    return "BACKEND";
+  }
+
+  // ---- ONE VOICE: window.speechSynthesis must NEVER be used. Backend AuraTTS only ----
+  let backendOK = true;
+  if (window.speechSynthesis) {
+    try {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak = function () {
+        console.warn("[AURA] Browser speechSynthesis is disabled. Backend AuraTTS is the sole voice engine.");
+      };
+    } catch (_) {}
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
+  let mutedUntil = 0;
+  const recent = [];
+
+=== D. announcement_engine.py lines 1-60
+import time
+from collections import deque
+from environment_engine import describe_scene, describe_ahead, describe_left, describe_right, extract_object_fields
+from speech.tts import AuraTTS, speak as default_speak, is_speaking as default_is_speaking
+
+
+class AuraAnnouncementEngine:
+    """
+    Voice-First Environmental Announcement Coordinator.
+    Bridges computer vision pipeline detections to spoken speech alerts.
+
+    Features:
+    - Event-based announcements with deduplication and cooldowns.
+    - Safety precedence: Urgent DANGER alerts interrupt non-urgent speech.
+    - Periodic scene descriptions for continuous spatial awareness.
+    - Repeat last announcement support.
+    - Configurable speech rate, volume, and frequency.
+    """
+
+    def __init__(
+        self,
+        voice_enabled=True,
+        voice_rate=185,
+        speech_volume=1.0,
+        danger_cooldown=4.0,
+        caution_cooldown=6.0,
+        scene_interval=10.0,
+        tts_engine=None
+    ):
+        self.enabled = voice_enabled
+        self.navigation_active = False
+        self.voice_rate = voice_rate
+        self.speech_volume = speech_volume
+        self.danger_cooldown = danger_cooldown
+        self.caution_cooldown = caution_cooldown
+        self.scene_interval = scene_interval
+
+        self.last_announced_danger = {}
+        self.last_announced_caution = {}
+        self.last_scene_description_time = 0.0
+        self.last_scene_text = ""
+
+        self.last_announcement_text = ""
+        self.last_announcement_time = 0.0
+        self.last_announcement_id = 0
+        self.announcement_history = deque(maxlen=50)
+
+        self.tts_engine = tts_engine if tts_engine is not None else AuraTTS(enabled=self.enabled, rate=self.voice_rate)
+
+    def update_settings(self, settings_dict):
+        """Update operational parameters from user settings."""
+        if not settings_dict:
+            return
+
+        if "voice_enabled" in settings_dict:
+            self.enabled = bool(settings_dict["voice_enabled"])
+            self.tts_engine.enabled = self.enabled
+
+        if "voice_rate" in settings_dict:
+            try:
+=== E. speech/tts.py
+import re
+import subprocess
+import sys
+import threading
+import time
+
+
+class AuraTTS:
+    DEDUPE_SECONDS = 8.0
+
+    def __init__(self, enabled=True, voice=None, rate=185):
+        self.enabled = enabled
+        self.voice = voice
+        self.rate = rate
+        self.is_speaking = False
+        self._lock = threading.Lock()
+        self._state_lock = threading.Lock()
+        self._recent_utterances = {}  # normalized text -> timestamp
+        self._current_process = None
+        self._epoch = 0
+
+    @staticmethod
+    def _clean(message):
+        text = str(message).strip()
+        # Backstop: sanitize any "nan metres", "nan meters", "nan m", "nan"
+        text = re.sub(r"\bnan\s*(metres?|meters?|m)?\b(?:\s*away)?", "nearby", text, flags=re.I)
+        text = re.sub(r"\bnan\b", "nearby", text, flags=re.I)
+        return re.sub(r"\s+", " ", text).strip()
+
+    def speak(self, message, block=False):
+        if not message or not self.enabled:
+            return
+        text = self._clean(message)
+        if not text:
+            return
+        now = time.time()
+        with self._state_lock:
+            # Prune entries older than DEDUPE_SECONDS
+            cutoff = now - self.DEDUPE_SECONDS
+            self._recent_utterances = {k: v for k, v in self._recent_utterances.items() if v > cutoff}
+
+            if text in self._recent_utterances and (now - self._recent_utterances[text]) < self.DEDUPE_SECONDS:
+                return
+            self._recent_utterances[text] = now
+            current_epoch = self._epoch
+
+        def _run_speech():
+            with self._lock:
+                if current_epoch != self._epoch:
+                    return
+                self.is_speaking = True
+                try:
+                    print(f"[AURA VOICE] {text}")
+                    if sys.platform == "darwin":
+                        cmd = ["say"]
+                        if self.voice:
+                            cmd.extend(["-v", self.voice])
+                        if self.rate:
+                            cmd.extend(["-r", str(self.rate)])
+                        cmd.append(text)
+                        self._current_process = subprocess.Popen(
+                            cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                        )
+                        self._current_process.wait()
+                    else:
+                        time.sleep(min(3.0, max(0.5, len(text) * 0.05)))
+                except Exception as e:
+                    print(f"[AURA TTS ERROR] Failed to speak: {e}")
+                finally:
+                    self._current_process = None
+                    time.sleep(0.6)
+                    self.is_speaking = False
+
+        thread = threading.Thread(target=_run_speech, daemon=True)
+        thread.start()
+        if block:
+            thread.join()
+
+    def stop(self):
+        self._epoch += 1
+        proc = self._current_process
+        if proc and proc.poll() is None:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+        self.is_speaking = False
+
+
+_default_tts = AuraTTS()
+
+
+def speak(message, block=False):
+    _default_tts.speak(message, block=block)
+
+
+def stop():
+    _default_tts.stop()
+
+
+def is_speaking():
+    return _default_tts.is_speaking
+=== F. who creates AnnouncementEngine / imports the camera module
+core/manager.py:54:        self.announcement_engine = AuraAnnouncementEngine()
+=== G. launch_aura.sh
+#!/bin/bash
+# ============================================================
+# AURA — Turnkey Launch Script for macOS
+# Starts Backend (port 5000) and Frontend (port 8000), then opens Portal
+# ============================================================
+
+set -e
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$PROJECT_DIR"
+
+echo "============================================================"
+echo "  AURA — AI Universal Reality Assistant"
+echo "  Starting services in: $PROJECT_DIR"
+echo "============================================================"
+
+# 1. Check Python Virtual Environment
+VENV_PYTHON="$PROJECT_DIR/ac/bin/python"
+if [ ! -f "$VENV_PYTHON" ]; then
+    echo "[ERROR] Python virtual environment not found at $VENV_PYTHON"
+    echo "Please create the 'ac' environment and install dependencies."
+    exit 1
+fi
+
+# 2. Cleanup existing stale processes on ports 5000 and 8000
+echo "[1/4] Ensuring ports 5000 and 8000 are clear..."
+kill_port() {
+    local port=$1
+    local pids=$(lsof -ti :$port 2>/dev/null || true)
+    if [ -n "$pids" ]; then
+        echo "Releasing port $port (PIDs: $pids)..."
+        kill -9 $pids 2>/dev/null || true
+    fi
+}
+kill_port 5000
+kill_port 8000
+
+# 3. Trap exit signals for clean shutdown
+cleanup() {
+    echo ""
+    echo "============================================================"
+    echo "  Shutting down AURA services..."
+    echo "============================================================"
+    if [ -n "$BACKEND_PID" ]; then
+        echo "Terminating backend server (PID: $BACKEND_PID)..."
+        kill $BACKEND_PID 2>/dev/null || true
+    fi
+    if [ -n "$FRONTEND_PID" ]; then
+        echo "Terminating frontend server (PID: $FRONTEND_PID)..."
+        kill $FRONTEND_PID 2>/dev/null || true
+    fi
+    wait 2>/dev/null || true
+    echo "AURA has cleanly shut down."
+    exit 0
+}
+trap cleanup SIGINT SIGTERM EXIT
+
+# 4. Start Backend Server
+echo "[2/4] Starting Flask backend on http://127.0.0.1:5000..."
+PYTHONPATH="$PROJECT_DIR" "$VENV_PYTHON" backend/app.py &
+BACKEND_PID=$!
+
+# Wait for backend health check
+echo "Waiting for backend health check..."
+MAX_RETRIES=25
+RETRY_COUNT=0
+HEALTH_OK=0
+
+while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+    if curl -s http://127.0.0.1:5000/api/health | grep -q "running"; then
+        HEALTH_OK=1
+        break
+    fi
+    sleep 0.5
+    RETRY_COUNT=$((RETRY_COUNT + 1))
+done
+
+if [ $HEALTH_OK -eq 1 ]; then
+    echo "Backend is ONLINE and responsive."
+else
+    echo "[WARNING] Backend health check timed out. Continuing with launch..."
+fi
+
+# 5. Start Frontend HTTP Server
+echo "[3/4] Starting Frontend web server on http://127.0.0.1:8000..."
+"$VENV_PYTHON" -m http.server 8000 --directory "$PROJECT_DIR/frontend" > /dev/null 2>&1 &
+FRONTEND_PID=$!
+
+# 6. Open AURA Portal in default browser
+PORTAL_URL="http://127.0.0.1:8000/index.html"
+echo "[4/4] Opening AURA Accessible Portal: $PORTAL_URL"
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    open "$PORTAL_URL"
+elif which xdg-open > /dev/null 2>&1; then
+    xdg-open "$PORTAL_URL"
+fi
+
+echo "============================================================"
+echo "  AURA IS RUNNING!"
+echo "  • Portal (Mode Chooser): http://127.0.0.1:8000/index.html"
+echo "  • Mode 1 (Voice Navigation): http://127.0.0.1:8000/navigation.html"
+echo "  • Mode 2 (Sign Language): http://127.0.0.1:8000/communication.html"
+echo "  • Full Dashboard: http://127.0.0.1:8000/dashboard.html"
+echo "  • Backend API: http://127.0.0.1:5000"
+echo ""
+echo "  Press Ctrl+C to stop all services."
+echo "============================================================"
+
+# Keep script running to maintain background processes
+wait $BACKEND_PID
+=== H. ports and live probe
+COMMAND     PID       USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+ControlCe 72947 snehavijay   11u  IPv4 0x2dcca250ec79d18e      0t0  TCP *:5000 (LISTEN)
+ControlCe 72947 snehavijay   12u  IPv6 0x4f017b0503c44d16      0t0  TCP *:5000 (LISTEN)
+http://127.0.0.1:5000/api/health -> 403
+http://127.0.0.1:5000/api/aura/state -> 403
+http://127.0.0.1:8000/index.html -> 000
+no answer
+=== I. training files
+models:
+total 16
+drwxr-xr-x@  3 snehavijay  staff    96 Nov 23 11:46 .
+drwxr-xr-x@ 53 snehavijay  staff  1696 Nov 23 11:57 ..
+-rw-r--r--@  1 snehavijay  staff  4831 Nov 23 11:37 isl_model.pkl.unverified
+
+training:
+total 32
+drwxr-xr-x@  7 snehavijay  staff   224 Nov 23 11:23 .
+drwxr-xr-x@ 53 snehavijay  staff  1696 Nov 23 11:57 ..
+drwxr-xr-x@  3 snehavijay  staff    96 Nov 23 11:23 __pycache__
+-rw-r--r--@  1 snehavijay  staff  3336 Nov 23 11:23 check_live.py
+drwxr-xr-x@  3 snehavijay  staff    96 Nov 23 11:23 data
+-rw-r--r--@  1 snehavijay  staff  7228 Nov 23 11:22 record_signs.py
+-rw-r--r--@  1 snehavijay  staff  3189 Nov 23 11:35 train_signs.py
+
+training/data:
+total 1552
+drwxr-xr-x@ 3 snehavijay  staff      96 Nov 23 11:23 .
+drwxr-xr-x@ 7 snehavijay  staff     224 Nov 23 11:23 ..
+-rw-r--r--@ 1 snehavijay  staff  790996 Nov 23 11:23 signs_dataset.json
+#!/usr/bin/env python3
+"""
+AURA ISL Dataset Recorder
+Records normalized landmark samples from a webcam or generates synthetic landmark data
+for Indian Sign Language (ISL) gestures. Saves samples in JSON format for training.
+"""
+
+import argparse
+import json
+import os
+import sys
+import time
+import cv2
+import numpy as np
+
+# Ensure project root is in sys.path
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from sign_language.hand_detector import HandDetector
+from sign_language.preprocessing import LandmarkPreprocessor
+
+
+SUPPORTED_SIGNS = [
+    "HELLO", "STOP", "YES", "FIST", "POINTING",
+    "L", "V", "Y", "WATER", "OK", "I LOVE YOU"
+]
+
+
+def generate_synthetic_samples(sign, count=50):
+    """Generate realistic normalized landmark feature vectors for a given sign."""
+    samples = []
+    # Base canonical templates for 21 keypoints (x, y) normalized to wrist (0, 0)
+    base_templates = {
+        "HELLO": np.array([
+            [0.0, 0.0],
+            [-0.15, -0.1], [-0.25, -0.2], [-0.35, -0.3], [-0.45, -0.4],
+            [-0.1, -0.3], [-0.15, -0.5], [-0.18, -0.7], [-0.2, -0.9],
+            [0.0, -0.32], [0.0, -0.55], [0.0, -0.75], [0.0, -0.95],
+            [0.1, -0.3], [0.15, -0.5], [0.18, -0.7], [0.2, -0.9],
+            [0.2, -0.25], [0.28, -0.45], [0.32, -0.6], [0.35, -0.75]
+        ]),
+        "FIST": np.array([
+            [0.0, 0.0],
+            [-0.1, -0.05], [-0.15, -0.1], [-0.12, -0.15], [-0.08, -0.2],
+            [-0.08, -0.15], [-0.1, -0.25], [-0.08, -0.22], [-0.05, -0.2],
+            [0.0, -0.16], [0.0, -0.26], [0.0, -0.23], [0.0, -0.2],
+            [0.08, -0.15], [0.1, -0.25], [0.08, -0.22], [0.05, -0.2],
+            [0.15, -0.12], [0.18, -0.2], [0.15, -0.18], [0.12, -0.15]
+        ]),
+        "YES": np.array([
+            [0.0, 0.0],
+            [-0.1, -0.15], [-0.15, -0.35], [-0.18, -0.55], [-0.2, -0.75],
+            [-0.08, -0.15], [-0.1, -0.25], [-0.08, -0.22], [-0.05, -0.2],
+            [0.0, -0.16], [0.0, -0.26], [0.0, -0.23], [0.0, -0.2],
+            [0.08, -0.15], [0.1, -0.25], [0.08, -0.22], [0.05, -0.2],
+            [0.15, -0.12], [0.18, -0.2], [0.15, -0.18], [0.12, -0.15]
+        ]),
+        "POINTING": np.array([
+            [0.0, 0.0],
+            [-0.1, -0.05], [-0.15, -0.1], [-0.12, -0.15], [-0.08, -0.2],
+            [-0.05, -0.3], [-0.08, -0.55], [-0.1, -0.75], [-0.1, -0.95],
+            [0.0, -0.16], [0.0, -0.26], [0.0, -0.23], [0.0, -0.2],
+            [0.08, -0.15], [0.1, -0.25], [0.08, -0.22], [0.05, -0.2],
+            [0.15, -0.12], [0.18, -0.2], [0.15, -0.18], [0.12, -0.15]
+        ]),
+        "V": np.array([
+            [0.0, 0.0],
+            [-0.1, -0.05], [-0.15, -0.1], [-0.12, -0.15], [-0.08, -0.2],
+=== J. dataset spread
+sample keys: ['features', 'sign']
+value range: -8.113 3.101  nan count: 0
+FIST         within-class spread 0.1305
+HELLO        within-class spread 0.0735
+I LOVE YOU   within-class spread 0.2129
+L            within-class spread 0.0763
+OK           within-class spread 0.0738
+POINTING     within-class spread 0.1586
+STOP         within-class spread 0.0791
+V            within-class spread 0.0642
+WATER        within-class spread 0.0774
+Y            within-class spread 0.0788
+YES          within-class spread 0.1497
+between-class spread 0.3974
+first sample: [0.0, 0.0, -0.501, -0.304, -0.71, -0.698, -1.121, -0.926, -1.453, -1.279, -0.335, -0.967, -0.521, -1.598, -0.619, -2.201, -0.662, -2.736, 0.025, -1.0, -0.056, -1.675, -0.09, -2.292, -0.061, -2.922, 0.294, -0.915, 0.386, -1.612, 0.5, -2.176, 0.512, -2.754, 0.477, -0.795, 0.737, -1.437, 0.927, -1.848, 0.923, -2.311, 1.0, 1.0, 1.0, 1.0, 1.0]

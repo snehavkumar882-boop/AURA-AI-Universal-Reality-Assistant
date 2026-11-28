@@ -1,0 +1,134 @@
+AURA INSPECTION REPORT  (read-only)
+Project folder: /Users/snehavijay/Desktop/AURA
+
+======== 0. Is this the right folder? ========
+  [PASS] Looks like the AURA project root
+
+======== 1. Git ========
+         branch: main
+         modified: 11   untracked: 21
+            M backend/app.py
+             M environment_engine.py
+             M frontend/js/communication.js
+             M frontend/js/navigation.js
+             M frontend/js/voice_gateway.js
+             M sign_language/README.md
+             M sign_language/engine.py
+             M sign_language/isl_classifier.py
+             M sign_language/sentence_builder.py
+             M speech/tts.py
+             M tests/test_speech_interaction.py
+
+======== 2. Python environment ========
+  [PASS] venv found: ac
+         Python 3.11.16
+            flask 3.1.3
+            flask-cors 6.0.5
+            opencv-python 5.0.0.93
+            numpy 2.4.6
+            torch 2.14.0
+            transformers 5.17.0
+            rfdetr 1.10.1
+            supervision 0.30.4
+            playwright 1.65.2
+            pytest 9.1.1
+            mediapipe NOT INSTALLED
+            face-recognition 1.3.0
+  [PASS] requirements.txt present
+
+======== 3. Speech: must be ONE engine, backend only ========
+  [FAIL] browser speech synthesis used (handover forbids it): 19 places
+            frontend/js/voice_gateway.js:46  // ---- ONE VOICE: window.speechSynthesis must NEVER be used. Backend AuraTTS only ----
+            frontend/js/voice_gateway.js:48  if (window.speechSynthesis) {
+            frontend/js/voice_gateway.js:50  window.speechSynthesis.cancel();
+            frontend/js/voice_gateway.js:51  window.speechSynthesis.speak = function () {
+            frontend/js/voice_gateway.js:52  console.warn("[AURA] Browser speechSynthesis is disabled. Backend AuraTTS is the sole voice engine.");
+            frontend/js/login.js:39  if ("speechSynthesis" in window) {
+            frontend/js/login.js:40  window.speechSynthesis.cancel();
+            frontend/js/login.js:41  const utterance = new SpeechSynthesisUtterance(ORIENTATION_SPEECH);
+            frontend/js/login.js:43  window.speechSynthesis.speak(utterance);
+            frontend/js/login.js:78  if ("speechSynthesis" in window) {
+            frontend/js/login.js:79  window.speechSynthesis.speak(new SpeechSynthesisUtterance("You have been signed out."));
+            frontend/js/login.js:147  if ("speechSynthesis" in window) {
+         AuraTTS( instantiations: 3
+            aura_inspect.py:82  info("AuraTTS( instantiations: %d" % len(h))
+            core/announcement_engine.py:48  self.tts_engine = tts_engine if tts_engine is not None else AuraTTS(enabled=self.enabled, rate=self.voice_rate
+            speech/tts.py:90  _default_tts = AuraTTS()
+  [WARN] several AuraTTS objects can talk over each other
+         direct 'say' calls: aura_vision_engine.py:106, aura_vision_engine.py:129, aura_inspect.py:85, aura_inspect.py:86, speech/tts.py:55
+  [PASS] tts.py has a NaN guard
+  [PASS] duplicate-announcement window (8s) looks present
+
+======== 4. Microphone: must be ONE recognition owner ========
+         files that create a recognizer: 3
+            frontend/voice_check.html:101  const rec = new SR();
+            frontend/js/voice_gateway.js:166  rec = new SR();
+            frontend/js/dashboard.js:315  recognition = new SpeechRecognition();
+  [FAIL] recognition owners: 3  (duplicate microphone listeners)
+
+======== 5. Camera: must be ONE owner ========
+            aura_vision_engine.py:1605  cap = cv2.VideoCapture(0)
+            main_backup.py:4  camera = cv2.VideoCapture(0)
+            metric_depth_test.py:55  camera = cv2.VideoCapture(0)
+            rf_detr_test.py:33  camera = cv2.VideoCapture(WEBCAM_INDEX)
+            rf_detr_tracking_test.py:50  camera = cv2.VideoCapture(WEBCAM_INDEX)
+            aura_vision_test.py:95  camera = cv2.VideoCapture(WEBCAM_INDEX)
+            ui/face_register.py:37  camera = cv2.VideoCapture(0)
+            core/manager.py:150  cap = cv2.VideoCapture(self.camera_index)
+            camera/camera.py:19  self.cap = cv2.VideoCapture(
+  [WARN] VideoCapture call sites in live code: 9 (test/utility scripts may be fine)
+
+======== 6. Known bugs found earlier ========
+  [PASS] literal backslash '\\r\\n' bug (breaks video stream): not present
+  [PASS] get_latest_frame_bgr: defined
+  [WARN] face_recognition import in app.py is unguarded (backend crashes if it fails to install)
+  [WARN] pickle.loads (security risk): aura_inspect.py:115, backend/app.py:105
+
+======== 7. ISL model + dataset ========
+  [PASS] saved model auto-load is opt-in
+         models/isl_model.pkl: absent
+         models/isl_model.pkl.unverified: exists (4831 bytes)
+         top-level type: list length: 660
+         samples: 660   classes: 11   feature lengths: {47: 660}
+         per class: FIST=60, HELLO=60, I LOVE YOU=60, L=60, OK=60, POINTING=60, STOP=60, V=60, WATER=60, Y=60, YES=60
+         exact-duplicate samples: 0
+  [WARN] NO provenance fields: cannot tell real webcam samples from generated ones
+
+======== 8. Backend routes defined in app.py ========
+  [PASS] /api/health defined
+  [PASS] /api/aura/state defined
+  [PASS] /api/aura/voice/command defined
+  [PASS] /api/aura/navigation/start defined
+  [PASS] /api/aura/navigation/stop defined
+  [PASS] /api/aura/sign-language/state defined
+  [PASS] /api/aura/sign-language/video_feed defined
+  [PASS] /api/aura/sign-language/speak defined
+  [PASS] /api/aura/start defined
+  [PASS] /api/aura/stop defined
+         total /api routes: 25
+
+======== 9. Frontend files ========
+         index.html               8227 bytes
+         dashboard.html           41998 bytes
+         navigation.html          6776 bytes
+         communication.html       8118 bytes
+         js/voice_gateway.js      14336 bytes
+         js/navigation.js         16978 bytes
+         js/communication.js      11779 bytes
+         voice_check.html         5844 bytes
+  [PASS] navigation.html loads voice_gateway.js
+
+======== 10. Launcher and ports ========
+  [PASS] launch_aura.sh is executable
+  [FAIL] port 5000 held by: ControlCe   <- AirPlay Receiver! turn off in System Settings > General > AirDrop & Handoff
+         port 8000: nothing listening
+
+======== 11. Live backend probe (on) ========
+  [FAIL] http://127.0.0.1:5000/api/health -> None
+  [FAIL] http://127.0.0.1:5000/api/aura/state -> None
+  [FAIL] http://127.0.0.1:5000/api/aura/sign-language/state -> None
+  [FAIL] http://127.0.0.1:8000/index.html -> None
+
+======== SUMMARY ========
+  FAIL: 7    WARN: 5
+  Nothing was changed. Report saved to aura_inspection_report.txt

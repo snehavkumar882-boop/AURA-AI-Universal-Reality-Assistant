@@ -98,6 +98,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 label,
                 Math.max(0, Math.min(100, (data.confidence || 0) * 100))
             );
+
+            // Automatic sentence building: synchronize with engine sentence
+            if (data.sentence !== undefined && data.sentence !== null) {
+                if (data.sentence && data.sentence !== currentSentence) {
+                    currentSentence = data.sentence;
+                    updateSentenceDisplay();
+                }
+            }
         } catch (error) {
             setCurrentDetectedSign("RECOGNITION UNAVAILABLE", 0);
             console.warn("ISL state unavailable:", error);
@@ -171,9 +179,16 @@ document.addEventListener("DOMContentLoaded", function () {
         updateSentenceDisplay();
     });
 
-    btnClear.addEventListener("click", () => {
+    btnClear.addEventListener("click", async () => {
         currentSentence = "";
         updateSentenceDisplay();
+        try {
+            await fetch(`${API_BASE}/api/aura/sign-language/clear`, {
+                method: "POST",
+                headers: getAuthHeaders(),
+                body: JSON.stringify({})
+            });
+        } catch (_) {}
     });
 
     btnSpeak.addEventListener("click", async () => {
@@ -283,6 +298,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     btnConvert.addEventListener("click", handleTextToSign);
+    let textDebounceTimer = null;
+    textToSignInput.addEventListener("input", () => {
+        clearTimeout(textDebounceTimer);
+        textDebounceTimer = setTimeout(handleTextToSign, 120);
+    });
     textToSignInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
             handleTextToSign();

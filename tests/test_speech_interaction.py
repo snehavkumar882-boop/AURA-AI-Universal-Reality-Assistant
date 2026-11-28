@@ -56,3 +56,88 @@ def test_tts_nonblocking_state():
     assert tts.is_speaking is False
     tts.speak("Test announcement")
     assert tts.is_speaking is False
+
+
+def test_tts_deduplication_within_8_seconds(monkeypatch):
+    """Proves two identical calls within 8 seconds result in exactly ONE say invocation."""
+    calls = []
+
+    class MockProcess:
+        def __init__(self, cmd, *args, **kwargs):
+            calls.append(cmd)
+        def wait(self):
+            return 0
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr("subprocess.Popen", MockProcess)
+    monkeypatch.setattr("sys.platform", "darwin")
+
+    tts = AuraTTS(enabled=True)
+    # First call - should invoke say
+    tts.speak("Obstacle ahead", block=True)
+    assert len(calls) == 1
+    assert "Obstacle ahead" in calls[0]
+
+    # Second identical call immediately (within 8s) - should be suppressed
+    tts.speak("Obstacle ahead", block=True)
+    assert len(calls) == 1
+
+    # Interleaved message should be spoken
+    tts.speak("Clear path", block=True)
+    assert len(calls) == 2
+    assert "Clear path" in calls[1]
+
+    # Original message still within 8s should still be suppressed
+    tts.speak("Obstacle ahead", block=True)
+    assert len(calls) == 2
+
+
+def test_tts_never_speaks_nan(monkeypatch):
+    """Proves a message containing nan metres is never passed to say."""
+    calls = []
+
+    class MockProcess:
+        def __init__(self, cmd, *args, **kwargs):
+            calls.append(cmd)
+        def wait(self):
+            return 0
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr("subprocess.Popen", MockProcess)
+    monkeypatch.setattr("sys.platform", "darwin")
+
+    tts = AuraTTS(enabled=True)
+    tts.speak("Person at nan metres away", block=True)
+    assert len(calls) == 1
+    spoken_cmd = " ".join(calls[0])
+    assert "nan" not in spoken_cmd.lower()
+    assert "nearby" in spoken_cmd.lower()
+
+
+def test_environment_engine_nan_sanitization():
+    """Proves environment_engine never outputs nan into speech strings."""
+    import math
+    from environment_engine import distance_phrase, describe_object, extract_object_fields
+
+    # Test distance_phrase with NaN and Inf
+    assert "nan" not in distance_phrase(float("nan")).lower()
+    assert distance_phrase(float("nan")) == "nearby"
+    assert "inf" not in distance_phrase(float("inf")).lower()
+    assert distance_phrase(float("inf")) == "nearby"
+
+    # Test describe_object with NaN distance
+    obj = {
+        "class_name": "chair",
+        "distance": float("nan"),
+        "position": "CENTER",
+        "movement": "STABLE",
+        "risk": "DANGER"
+    }
+    desc = describe_object(obj)
+    assert "nan" not in desc.lower()
+
+    # Test extract_object_fields
+    name, dist, pos, mov, safety, tid = extract_object_fields(obj)
+    assert dist is None  # sanitized from NaN to None

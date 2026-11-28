@@ -1,3 +1,4 @@
+import math
 import re
 
 # ============================================================
@@ -31,7 +32,13 @@ def distance_phrase(distance):
     if distance is None:
         return ""
 
-    distance = float(distance)
+    try:
+        dist_val = float(distance)
+        if math.isnan(dist_val) or math.isinf(dist_val) or dist_val <= 0:
+            return "nearby"
+        distance = dist_val
+    except (ValueError, TypeError):
+        return "nearby"
 
     if distance < 1:
         return "very close"
@@ -66,7 +73,11 @@ def extract_object_fields(obj):
     distance = obj.get("distance")
     if distance is not None:
         try:
-            distance = float(distance)
+            d = float(distance)
+            if math.isnan(d) or math.isinf(d) or d <= 0:
+                distance = None
+            else:
+                distance = d
         except (ValueError, TypeError):
             distance = None
 

@@ -1,0 +1,123 @@
+{
+    "engine": "ONLINE",
+    "timestamp": "2026-11-24 11:44:49",
+    "overall_safety": "CAUTION",
+    "object_count": 5,
+    "objects": [
+        {
+            "id": 8,
+            "class_name": "person",
+            "confidence": 0.94,
+            "bbox": [
+                889,
+                355,
+                1213,
+                716
+            ],
+            "center": [
+                1051,
+                535
+            ],
+            "distance": 1.97,
+            "raw_depth": 1.94,
+            "stable_depth": 1.97,
+            "movement": "STABLE",
+            "position": "RIGHT",
+            "risk": "LOW",
+            "risk_confidence": 95.0,
+            "event": null
+        },
+        {
+            "id": 2,
+            "class_name": "person",
+            "confidence": 0.92,
+            "bbox": [
+                435,
+                345,
+                798,
+                715
+            ],
+            "center": [
+                616,
+                530
+            ],
+            "distance": 2.51,
+            "raw_depth": 2.48,
+            "stable_depth": 2.51,
+            "movement": "STABLE",
+            "position": "CENTER",
+            "risk": "LOW",
+            "risk_confidence": 95.0,
+            "event": null
+        },
+        {
+            "id": 18,
+            "class_name": "person",
+            "confidence": 0.92,
+            "bbox": [
+                1078,
+                489,
+                1280,
+                717
+            ],
+            "center": [
+                1179,
+                603
+            ],
+            "distance": 1.38,
+            "raw_depth": 1.67,
+            "stable_depth": 1.38,
+            "movement": "APPROACHING",
+            "position": "RIGHT",
+            "risk": "CAUTION",
+            "risk_confidence": 95.0,
+            "event": null
+        },
+        {
+            "id": 1,
+            "class_name": "person",
+            "confidence": 0.91,
+            "bbox": [
+                60,
+                290,
+                357,
+                713
+            ],
+            "center": [
+                208,
+                501
+            ],
+            "distance": 1.87,
+            "raw_depth": 2.13,
+            "stable_depth": 1.87,
+            "movement": "APPROACHING",
+            "position": "LEFT",
+            "risk": "LOW",
+            "risk_confidence": 95.0,
+            "event": null
+        },
+        {
+            "id": 16,
+            "class_name": "person",
+            "confidence": 0.6,
+            "bbox": [
+                0,
+                138,
+                259,
+                712
+            ],
+            "center": [
+                129,
+                425
+            ],
+            "distance": 1.6,
+            "raw_depth": 2.19,
+            "stable_depth": 1.6,
+            "movement": "STABLE",
+            "position": "LEFT",
+            "risk": "LOW",
+            "risk_confidence": 95.0,
+            "event": null
+        }
+    ]
+}

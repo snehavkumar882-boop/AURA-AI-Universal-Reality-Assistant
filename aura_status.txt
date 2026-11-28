@@ -1,0 +1,178 @@
+##### 1. GIT: changed files
+ M backend/app.py
+ M environment_engine.py
+ M frontend/js/communication.js
+ M frontend/js/navigation.js
+ M frontend/js/voice_gateway.js
+ M sign_language/README.md
+ M sign_language/engine.py
+ M sign_language/isl_classifier.py
+ M sign_language/sentence_builder.py
+ M speech/tts.py
+ M tests/test_speech_interaction.py
+?? aura_status.txt
+?? "backend/app 2.py.zip"
+?? backups/aura_voice_20261117_125031/
+?? backups_final/
+?? core/manager.py.zip
+?? frontend/index.html.zip
+?? frontend/js/navigation.js.zip
+?? frontend/js/voice_gateway.js.bak2
+?? frontend/js/voice_gateway.js.bak3
+?? frontend/js/voice_gateway.js.bak4
+?? frontend/navigation.html.zip
+?? frontend/voice_check.html
+?? requirements.txt
+?? speech/tts.py.bak_dedupe
+?? speech/tts.py.bak_final
+?? speech/tts.py.zip
+?? tests/test_isl_classifier.py
+?? training/
+
+##### 2. MODEL FILE
+total 16
+drwxr-xr-x@  3 snehavijay  staff    96 Nov 23 11:23 .
+drwxr-xr-x@ 49 snehavijay  staff  1568 Nov 23 11:45 ..
+-rw-r--r--@  1 snehavijay  staff  4831 Nov 23 11:37 isl_model.pkl
+
+##### 3. DEPENDENCY CHANGES vs freeze_before.txt
+19a20
+> greenlet==3.5.6
+39a41
+> playwright==1.65.2
+
+##### 4. MEDIAPIPE
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'mediapipe'
+cv2 5.0.0 | numpy 2.4.6 | torch 2.14.0
+
+##### 5. CLASSIFIER TEST WITH MODEL (as the agent ran it)
+tests/test_isl_classifier.py F.                                          [100%]
+
+=================================== FAILURES ===================================
+____________________ test_classifier_all_supported_fixtures ____________________
+tests/test_isl_classifier.py:105: in test_classifier_all_supported_fixtures
+    assert res["sign"] == "YES"
+E   AssertionError: assert 'FIST' == 'YES'
+E     
+E     - YES
+E     + FIST
+----------------------------- Captured stdout call -----------------------------
+[AURA ISL] Loaded Pickle ISL model from /Users/snehavijay/Desktop/AURA/models/isl_model.pkl
+=============================== warnings summary ===============================
+ac/lib/python3.11/site-packages/speech_recognition/__init__.py:7
+  /Users/snehavijay/Desktop/AURA/ac/lib/python3.11/site-packages/speech_recognition/__init__.py:7: DeprecationWarning: 'aifc' is deprecated and slated for removal in Python 3.13
+    import aifc
+
+ac/lib/python3.11/site-packages/speech_recognition/__init__.py:8
+  /Users/snehavijay/Desktop/AURA/ac/lib/python3.11/site-packages/speech_recognition/__init__.py:8: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13
+    import audioop
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_isl_classifier.py::test_classifier_all_supported_fixtures
+=================== 1 failed, 1 passed, 2 warnings in 0.17s ====================
+
+##### 6. SAME TEST WITH MODEL MOVED ASIDE (rules only)
+============================= test session starts ==============================
+platform darwin -- Python 3.11.16, pytest-9.1.1, pluggy-1.6.0
+rootdir: /Users/snehavijay/Desktop/AURA
+configfile: pytest.ini
+plugins: anyio-4.15.1
+collected 2 items
+
+tests/test_isl_classifier.py ..                                          [100%]
+
+=============================== warnings summary ===============================
+ac/lib/python3.11/site-packages/speech_recognition/__init__.py:7
+  /Users/snehavijay/Desktop/AURA/ac/lib/python3.11/site-packages/speech_recognition/__init__.py:7: DeprecationWarning: 'aifc' is deprecated and slated for removal in Python 3.13
+    import aifc
+
+ac/lib/python3.11/site-packages/speech_recognition/__init__.py:8
+  /Users/snehavijay/Desktop/AURA/ac/lib/python3.11/site-packages/speech_recognition/__init__.py:8: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13
+    import audioop
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 2 passed, 2 warnings in 0.15s =========================
+
+##### 7. WHERE THE MODEL IS LOADED / HOW IT WAS MADE
+sign_language/isl_classifier.py:63:    def __init__(self, confidence_threshold=0.65, model_path=None, smoothing_window=5):
+sign_language/isl_classifier.py:69:        if model_path is None:
+sign_language/isl_classifier.py:70:            default_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "models", "isl_model.pkl"))
+sign_language/isl_classifier.py:72:                model_path = default_path
+sign_language/isl_classifier.py:74:        self.model_path = model_path
+sign_language/isl_classifier.py:75:        if model_path and os.path.exists(model_path):
+sign_language/isl_classifier.py:76:            self.load_model(model_path)
+sign_language/isl_classifier.py:78:    def load_model(self, model_path):
+sign_language/isl_classifier.py:81:        Supports PyTorch (.pt, .pth) or Scikit-learn (.pkl, .joblib).
+sign_language/isl_classifier.py:83:        self.model_path = model_path
+sign_language/isl_classifier.py:85:            if model_path.endswith((".pt", ".pth")):
+sign_language/isl_classifier.py:87:                self.external_model = torch.load(model_path, map_location="cpu")
+sign_language/isl_classifier.py:88:                print(f"[AURA ISL] Loaded PyTorch ISL model from {model_path}")
+sign_language/isl_classifier.py:89:            elif model_path.endswith((".pkl", ".joblib")):
+sign_language/isl_classifier.py:91:                    import joblib
+sign_language/isl_classifier.py:92:                    self.external_model = joblib.load(model_path)
+sign_language/isl_classifier.py:93:                    print(f"[AURA ISL] Loaded Joblib ISL model from {model_path}")
+sign_language/isl_classifier.py:95:                    import pickle
+sign_language/isl_classifier.py:96:                    with open(model_path, "rb") as f:
+sign_language/isl_classifier.py:97:                        self.external_model = pickle.load(f)
+sign_language/isl_classifier.py:98:                    print(f"[AURA ISL] Loaded Pickle ISL model from {model_path}")
+sign_language/isl_classifier.py:100:            print(f"[AURA ISL WARNING] Failed to load external model from {model_path}: {e}")
+sign_language/engine.py:24:        model_path=None
+sign_language/engine.py:29:            model_path=model_path
+training/train_signs.py:5:and saves the trained model to models/isl_model.pkl.
+training/train_signs.py:12:import pickle
+training/train_signs.py:25:def train_model(dataset_path="training/data/signs_dataset.json", output_path="models/isl_model.pkl"):
+training/train_signs.py:70:        pickle.dump(model, f)
+training/train_signs.py:79:    parser.add_argument("--output", type=str, default="models/isl_model.pkl", help="Output model pickle path")
+
+##### 8. TRAINING DATA SOURCE
+data/:
+total 40
+drwxr-xr-x@  6 snehavijay  staff    192 Sep  3 14:57 .
+drwxr-xr-x@ 49 snehavijay  staff   1568 Nov 23 11:45 ..
+drwxr-xr-x@  2 snehavijay  staff     64 Sep  3 10:25 processed
+drwxr-xr-x@  2 snehavijay  staff     64 Sep  3 10:25 raw
+drwxr-xr-x@  2 snehavijay  staff     64 Sep  3 10:25 test
+-rw-r--r--@  1 snehavijay  staff  20480 Sep  3 14:57 users.db
+
+training/:
+total 32
+drwxr-xr-x@  7 snehavijay  staff   224 Nov 23 11:23 .
+drwxr-xr-x@ 49 snehavijay  staff  1568 Nov 23 11:45 ..
+drwxr-xr-x@  3 snehavijay  staff    96 Nov 23 11:23 __pycache__
+-rw-r--r--@  1 snehavijay  staff  3336 Nov 23 11:23 check_live.py
+drwxr-xr-x@  3 snehavijay  staff    96 Nov 23 11:23 data
+-rw-r--r--@  1 snehavijay  staff  7228 Nov 23 11:22 record_signs.py
+-rw-r--r--@  1 snehavijay  staff  3189 Nov 23 11:35 train_signs.py
+
+##### 9. FULL TEST SUITE (summary only)
+
+ac/lib/python3.11/site-packages/torch/jit/_script.py:1491
+ac/lib/python3.11/site-packages/torch/jit/_script.py:1491
+  /Users/snehavijay/Desktop/AURA/ac/lib/python3.11/site-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+ac/lib/python3.11/site-packages/speech_recognition/__init__.py:7
+  /Users/snehavijay/Desktop/AURA/ac/lib/python3.11/site-packages/speech_recognition/__init__.py:7: DeprecationWarning: 'aifc' is deprecated and slated for removal in Python 3.13
+    import aifc
+
+ac/lib/python3.11/site-packages/speech_recognition/__init__.py:8
+  /Users/snehavijay/Desktop/AURA/ac/lib/python3.11/site-packages/speech_recognition/__init__.py:8: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13
+    import audioop
+
+tests/test_depth_and_movement_robustness.py::test_tracker_empty_detections_ages_out
+  /Users/snehavijay/Desktop/AURA/core/tracker.py:17: FutureWarning: The `ByteTrack` was deprecated since v0.28.0. It will be removed in v0.31.0.
+    self.tracker = sv.ByteTrack(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 62 passed, 2 deselected, 6 warnings in 9.40s =================
+
+##### 10. VOICE FILES ACTUALLY CHANGED?
+CHANGED    speech/tts.py
+CHANGED    frontend/js/voice_gateway.js
+CHANGED    frontend/js/navigation.js
+NO BACKUP  frontend/voice_check.html
+CHANGED    sign_language/sentence_builder.py
+
+DONE - attach aura_status.txt

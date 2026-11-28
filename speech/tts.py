@@ -1,15 +1,12 @@
+import re
 import subprocess
+import sys
 import threading
 import time
-import sys
 
 
 class AuraTTS:
-    """
-    AURA Text-to-Speech Engine.
-    Provides non-blocking and configurable speech output.
-    Maintains an active speaking state to prevent microphone self-hearing.
-    """
+    DEDUPE_SECONDS = 8.0
 
     def __init__(self, enabled=True, voice=None, rate=185):
         self.enabled = enabled
@@ -17,90 +14,87 @@ class AuraTTS:
         self.rate = rate
         self.is_speaking = False
         self._lock = threading.Lock()
+        self._state_lock = threading.Lock()
+        self._recent_utterances = {}  # normalized text -> timestamp
         self._current_process = None
         self._epoch = 0
 
-    def speak(self, message, block=False):
-        """
-        Speak a message aloud.
+    @staticmethod
+    def _clean(message):
+        text = str(message).strip()
+        # Backstop: sanitize any "nan metres", "nan meters", "nan m", "nan"
+        text = re.sub(r"\bnan\s*(metres?|meters?|m)?\b(?:\s*away)?", "nearby", text, flags=re.I)
+        text = re.sub(r"\bnan\b", "nearby", text, flags=re.I)
+        return re.sub(r"\s+", " ", text).strip()
 
-        Parameters
-        ----------
-        message : str
-            Text string to announce.
-        block : bool
-            Whether to wait until speech finishes.
-        """
+    def speak(self, message, block=False):
         if not message or not self.enabled:
             return
+        text = self._clean(message)
+        if not text:
+            return
+        now = time.time()
+        with self._state_lock:
+            # Prune entries older than DEDUPE_SECONDS
+            cutoff = now - self.DEDUPE_SECONDS
+            self._recent_utterances = {k: v for k, v in self._recent_utterances.items() if v > cutoff}
 
-        current_epoch = self._epoch
+            if text in self._recent_utterances and (now - self._recent_utterances[text]) < self.DEDUPE_SECONDS:
+                return
+            self._recent_utterances[text] = now
+            current_epoch = self._epoch
 
         def _run_speech():
             with self._lock:
-                # If stopped or epoch incremented while waiting for lock, discard message
                 if current_epoch != self._epoch:
                     return
-
                 self.is_speaking = True
                 try:
-                    print(f"[AURA VOICE] {message}")
-
+                    print(f"[AURA VOICE] {text}")
                     if sys.platform == "darwin":
                         cmd = ["say"]
                         if self.voice:
                             cmd.extend(["-v", self.voice])
                         if self.rate:
                             cmd.extend(["-r", str(self.rate)])
-                        cmd.append(message)
-
+                        cmd.append(text)
                         self._current_process = subprocess.Popen(
-                            cmd,
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL
+                            cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                         )
                         self._current_process.wait()
                     else:
-                        # Non-macOS fallback (console simulation / quiet output)
-                        time.sleep(min(3.0, max(0.5, len(message) * 0.05)))
+                        time.sleep(min(3.0, max(0.5, len(text) * 0.05)))
                 except Exception as e:
                     print(f"[AURA TTS ERROR] Failed to speak: {e}")
                 finally:
-                    self.is_speaking = False
                     self._current_process = None
-                    # Short settling period to prevent audio echo into microphone
-                    time.sleep(0.35)
+                    time.sleep(0.6)
+                    self.is_speaking = False
 
         thread = threading.Thread(target=_run_speech, daemon=True)
         thread.start()
-
         if block:
             thread.join()
 
     def stop(self):
-        """
-        Immediately terminate current speech and discard queued speech.
-        """
         self._epoch += 1
-        if self._current_process and self._current_process.poll() is None:
+        proc = self._current_process
+        if proc and proc.poll() is None:
             try:
-                self._current_process.terminate()
+                proc.terminate()
             except Exception:
                 pass
         self.is_speaking = False
 
 
-# Global default instance
 _default_tts = AuraTTS()
 
 
 def speak(message, block=False):
-    """Convenience function matching aura_vision_engine interface."""
     _default_tts.speak(message, block=block)
 
 
 def stop():
-    """Immediately stop active speech and cancel queued speech."""
     _default_tts.stop()
 
 

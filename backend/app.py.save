@@ -1,0 +1,1058 @@
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+import sqlite3
+import os
+from werkzeug.security import generate_password_hash, check_password_hash
+
+app = Flask(__name__)
+CORS(app)
+
+# --------------------------------------------------
+# PATHS
+# --------------------------------------------------
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+DATABASE_DIR = os.path.join(BASE_DIR, "database")
+DATABASE_PATH = os.path.join(DATABASE_DIR, "aura.db")
+
+os.makedirs(DATABASE_DIR, exist_ok=True)
+
+
+# --------------------------------------------------
+# DATABASE
+# --------------------------------------------------
+
+def get_db():
+    db = sqlite3.connect(DATABASE_PATH)
+    db.row_factory = sqlite3.Row
+    return db
+
+
+def initialize_database():
+
+    db = get_db()
+
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+            full_name TEXT NOT NULL,
+
+            username TEXT UNIQUE NOT NULL,
+
+            email TEXT UNIQUE NOT NULL,
+
+            password_hash TEXT NOT NULL,
+
+            phone TEXT,
+
+            profile_picture TEXT,
+
+            face_encoding TEXT,
+
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    db.commit()
+    db.close()
+
+
+initialize_database()
+
+
+# --------------------------------------------------
+# HEALTH CHECK
+# --------------------------------------------------
+
+@app.route("/api/health", methods=["GET"])
+def health():
+
+    return jsonify({
+        "success": True,
+        "message": "AURA backend is running."
+    })
+
+
+# --------------------------------------------------
+# REGISTER ACCOUNT
+# --------------------------------------------------
+
+@app.route("/api/register", methods=["POST"])
+def register():
+
+    data = request.get_json(silent=True) or {}
+
+    full_name = data.get("full_name", "").strip()
+    username = data.get("username", "").strip()
+    email = data.get("email", "").strip()
+    password = data.get("password", "")
+    phone = data.get("phone", "").strip()
+    profile_picture = data.get("profile_picture")
+
+
+    # Validation
+
+    if not full_name:
+
+        return jsonify({
+            "success": False,
+            "message": "Full name is required."
+        }), 400
+
+
+    if not username:
+
+        return jsonify({
+            "success": False,
+            "message": "User ID is required."
+        }), 400
+
+
+    if not email:
+
+        return jsonify({
+            "success": False,
+            "message": "Email is required."
+        }), 400
+
+
+    if not password:
+
+        return jsonify({
+            "success": False,
+            "message": "Password is required."
+        }), 400
+
+
+    if len(password) < 6:
+
+        return jsonify({
+            "success": False,
+            "message": "Password must contain at least 6 characters."
+        }), 400
+
+
+    if not phone:
+
+        return jsonify({
+            "success": False,
+            "message": "Phone number is required."
+        }), 400
+
+
+    db = get_db()
+
+
+    # Check username
+
+    existing_username = db.execute(
+        "SELECT id FROM users WHERE username = ?",
+        (username,)
+    ).fetchone()
+
+
+    if existing_username:
+
+        db.close()
+
+        return jsonify({
+            "success": False,
+            "message": "That User ID is already registered."
+        }), 409
+
+
+    # Check email
+
+    existing_email = db.execute(
+        "SELECT id FROM users WHERE email = ?",
+        (email,)
+    ).fetchone()
+
+
+    if existing_email:
+
+        db.close()
+
+        return jsonify({
+            "success": False,
+            "message": "That email is already registered."
+        }), 409
+
+
+    # Secure password hash
+
+    password_hash = generate_password_hash(password)
+
+
+    # Insert user
+
+    cursor = db.execute(
+        """
+        INSERT INTO users
+        (
+            full_name,
+            username,
+            email,
+            password_hash,
+            phone,
+            profile_picture
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            full_name,
+            username,
+            email,
+            password_hash,
+            phone,
+            profile_picture
+        )
+    )
+
+
+    user_id = cursor.lastrowid
+
+    db.commit()
+    db.close()
+
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "AURA account created successfully.",
+
+        "user": {
+
+            "id": user_id,
+
+            "full_name": full_name,
+
+            "username": username,
+
+            "email": email,
+
+            "phone": phone
+        }
+
+    }), 201
+
+
+# --------------------------------------------------
+# NORMAL LOGIN
+# --------------------------------------------------
+
+@app.route("/api/login", methods=["POST"])
+def login():
+
+    data = request.get_json(silent=True) or {}
+
+    username = data.get("username", "").strip()
+    password = data.get("password", "")
+
+
+    if not username or not password:
+
+        return jsonify({
+            "success": False,
+            "message": "User ID and password are required."
+        }), 400
+
+
+    db = get_db()
+
+    user = db.execute(
+        "SELECT * FROM users WHERE username = ?",
+        (username,)
+    ).fetchone()
+
+    db.close()
+
+
+    if not user:
+
+        return jsonify({
+            "success": False,
+            "message": "Invalid User ID or password."
+        }), 401
+
+
+    if not check_password_hash(
+        user["password_hash"],
+        password
+    ):
+
+        return jsonify({
+            "success": False,
+            "message": "Invalid User ID or password."
+        }), 401
+
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Login successful.",
+
+        "user": {
+
+            "id": user["id"],
+
+            "full_name": user["full_name"],
+
+            "username": user["username"],
+
+            "email": user["email"],
+
+            "phone": user["phone"]
+        }
+
+  from flask import Flask, request, jsonify
+from flask_cors import CORS
+
+import sqlite3
+import os
+import base64
+import json
+import io
+
+import face_recognition
+
+from werkzeug.security import generate_password_hash, check_password_hash
+
+
+app = Flask(__name__)
+CORS(app)
+
+
+# ==================================================
+# PATHS
+# ==================================================
+
+BASE_DIR = os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))
+)
+
+DATABASE_DIR = os.path.join(
+    BASE_DIR,
+    "database"
+)
+
+DATABASE_PATH = os.path.join(
+    DATABASE_DIR,
+    "aura.db"
+)
+
+os.makedirs(DATABASE_DIR, exist_ok=True)
+
+
+# ==================================================
+# DATABASE
+# ==================================================
+
+def get_db():
+
+    db = sqlite3.connect(DATABASE_PATH)
+
+    db.row_factory = sqlite3.Row
+
+    return db
+
+
+def initialize_database():
+
+    db = get_db()
+
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+            full_name TEXT NOT NULL,
+
+            username TEXT UNIQUE NOT NULL,
+
+            email TEXT UNIQUE NOT NULL,
+
+            password_hash TEXT NOT NULL,
+
+            face_embedding TEXT,
+
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+            phone TEXT,
+
+            profile_picture TEXT,
+
+            face_encoding TEXT
+        )
+    """)
+
+    db.commit()
+
+    db.close()
+
+
+initialize_database()
+
+
+# ==================================================
+# HEALTH CHECK
+# ==================================================
+
+@app.route("/api/health", methods=["GET"])
+def health():
+
+    return jsonify({
+        "success": True,
+        "message": "AURA backend is running."
+    })
+
+
+# ==================================================
+# REGISTER ACCOUNT
+# ==================================================
+
+@app.route("/api/register", methods=["POST"])
+def register():
+
+    data = request.get_json(silent=True) or {}
+
+    full_name = data.get("full_name", "").strip()
+    username = data.get("username", "").strip()
+    email = data.get("email", "").strip()
+
+    password = data.get("password", "")
+
+    phone = data.get("phone", "").strip()
+
+    profile_picture = data.get("profile_picture")
+
+
+    # ------------------------------
+    # VALIDATION
+    # ------------------------------
+
+    if not full_name:
+
+        return jsonify({
+            "success": False,
+            "message": "Full name is required."
+        }), 400
+
+
+    if not username:
+
+        return jsonify({
+            "success": False,
+            "message": "User ID is required."
+        }), 400
+
+
+    if not email:
+
+        return jsonify({
+            "success": False,
+            "message": "Email is required."
+        }), 400
+
+
+    if not password:
+
+        return jsonify({
+            "success": False,
+            "message": "Password is required."
+        }), 400
+
+
+    if len(password) < 6:
+
+        return jsonify({
+            "success": False,
+            "message": "Password must contain at least 6 characters."
+        }), 400
+
+
+    if password != data.get("confirm_password", password):
+
+        return jsonify({
+            "success": False,
+            "message": "Passwords do not match."
+        }), 400
+
+
+    if not phone:
+
+        return jsonify({
+            "success": False,
+            "message": "Phone number is required."
+        }), 400
+
+
+    db = get_db()
+
+
+    # ------------------------------
+    # CHECK USERNAME
+    # ------------------------------
+
+    existing_username = db.execute(
+        """
+        SELECT id
+        FROM users
+        WHERE username = ?
+        """,
+        (username,)
+    ).fetchone()
+
+
+    if existing_username:
+
+        db.close()
+
+        return jsonify({
+            "success": False,
+            "message": "That User ID is already registered."
+        }), 409
+
+
+    # ------------------------------
+    # CHECK EMAIL
+    # ------------------------------
+
+    existing_email = db.execute(
+        """
+        SELECT id
+        FROM users
+        WHERE email = ?
+        """,
+        (email,)
+    ).fetchone()
+
+
+    if existing_email:
+
+        db.close()
+
+        return jsonify({
+            "success": False,
+            "message": "That email is already registered."
+        }), 409
+
+
+    # ------------------------------
+    # HASH PASSWORD
+    # ------------------------------
+
+    password_hash = generate_password_hash(
+        password
+    )
+
+
+    # ------------------------------
+    # CREATE ACCOUNT
+    # ------------------------------
+
+    cursor = db.execute(
+        """
+        INSERT INTO users
+        (
+            full_name,
+            username,
+            email,
+            password_hash,
+            phone,
+            profile_picture
+        )
+
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+
+        (
+            full_name,
+            username,
+            email,
+            password_hash,
+            phone,
+            profile_picture
+        )
+    )
+
+
+    user_id = cursor.lastrowid
+
+    db.commit()
+
+    db.close()
+
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "AURA account created successfully.",
+
+        "user": {
+
+            "id": user_id,
+
+            "full_name": full_name,
+
+            "username": username,
+
+            "email": email,
+
+            "phone": phone
+        }
+
+    }), 201
+
+
+# ==================================================
+# NORMAL LOGIN
+# ==================================================
+
+@app.route("/api/login", methods=["POST"])
+def login():
+
+    data = request.get_json(silent=True) or {}
+
+    username = data.get("username", "").strip()
+
+    password = data.get("password", "")
+
+
+    if not username or not password:
+
+        return jsonify({
+            "success": False,
+            "message": "User ID and password are required."
+        }), 400
+
+
+    db = get_db()
+
+
+    user = db.execute(
+        """
+        SELECT *
+        FROM users
+        WHERE username = ?
+        """,
+        (username,)
+    ).fetchone()
+
+
+    db.close()
+
+
+    if not user:
+
+        return jsonify({
+            "success": False,
+            "message": "Invalid User ID or password."
+        }), 401
+
+
+    if not check_password_hash(
+        user["password_hash"],
+        password
+    ):
+
+        return jsonify({
+            "success": False,
+            "message": "Invalid User ID or password."
+        }), 401
+
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Login successful.",
+
+        "user": {
+
+            "id": user["id"],
+
+            "full_name": user["full_name"],
+
+            "username": user["username"],
+
+            "email": user["email"],
+
+            "phone": user["phone"]
+        }
+
+    })
+
+
+# ==================================================
+# CONVERT CAMERA IMAGE TO FACE EMBEDDING
+# ==================================================
+
+def create_face_embedding(image_data):
+
+    try:
+
+        # Remove data URL prefix
+
+        if "," in image_data:
+
+            image_data = image_data.split(
+                ",",
+                1
+            )[1]
+
+
+        # Decode base64
+
+        image_bytes = base64.b64decode(
+            image_data
+        )
+
+
+        # Load image
+
+        image = face_recognition.load_image_file(
+            io.BytesIO(image_bytes)
+        )
+
+
+        # Detect faces
+
+        locations = face_recognition.face_locations(
+            image
+        )
+
+
+        if len(locations) == 0:
+
+            return None, "No face detected."
+
+
+        if len(locations) > 1:
+
+            return None, "Multiple faces detected. Please keep only your face in the camera."
+
+
+        # Generate 128-dimensional embedding
+
+        encodings = face_recognition.face_encodings(
+            image,
+            locations
+        )
+
+
+        if not encodings:
+
+            return None, "Could not create a face embedding."
+
+
+        embedding = encodings[0]
+
+
+        return embedding.tolist(), None
+
+
+    except Exception as error:
+
+        print(
+            "Face processing error:",
+            error
+        )
+
+        return None, "Unable to process the face image."
+
+
+# ==================================================
+# FACE REGISTRATION
+# ==================================================
+
+@app.route("/api/face/register", methods=["POST"])
+def face_register():
+
+    data = request.get_json(silent=True) or {}
+
+    user_id = data.get("user_id")
+
+    image = data.get("image")
+
+
+    if not user_id:
+
+        return jsonify({
+            "success": False,
+            "message": "User ID is missing."
+        }), 400
+
+
+    if not image:
+
+        return jsonify({
+            "success": False,
+            "message": "Face image is missing."
+        }), 400
+
+
+    # ------------------------------
+    # CREATE FACE EMBEDDING
+    # ------------------------------
+
+    embedding, error = create_face_embedding(
+        image
+    )
+
+
+    if error:
+
+        return jsonify({
+            "success": False,
+            "message": error
+        }), 400
+
+
+    # ------------------------------
+    # FIND USER
+    # ------------------------------
+
+    db = get_db()
+
+
+    user = db.execute(
+        """
+        SELECT id
+        FROM users
+        WHERE id = ?
+        """,
+        (user_id,)
+    ).fetchone()
+
+
+    if not user:
+
+        db.close()
+
+        return jsonify({
+            "success": False,
+            "message": "User account not found."
+        }), 404
+
+
+    # ------------------------------
+    # STORE REAL EMBEDDING
+    # ------------------------------
+
+    db.execute(
+        """
+        UPDATE users
+
+        SET face_embedding = ?
+
+        WHERE id = ?
+        """,
+        (
+            json.dumps(embedding),
+            user_id
+        )
+    )
+
+
+    db.commit()
+
+    db.close()
+
+
+    print(
+        f"Face embedding saved for user {user_id}"
+    )
+
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Face registration completed successfully."
+
+    })
+
+
+# ==================================================
+# FACE LOGIN
+# ==================================================
+
+@app.route("/api/face/login", methods=["POST"])
+def face_login():
+
+    data = request.get_json(silent=True) or {}
+
+    image = data.get("image")
+
+
+    if not image:
+
+        return jsonify({
+            "success": False,
+            "message": "Face image is missing."
+        }), 400
+
+
+    # ------------------------------
+    # CREATE EMBEDDING
+    # ------------------------------
+
+    unknown_embedding, error = create_face_embedding(
+        image
+    )
+
+
+    if error:
+
+        return jsonify({
+            "success": False,
+            "message": error
+        }), 400
+
+
+    # Convert back to numpy array
+
+    import numpy as np
+
+    unknown_encoding = np.array(
+        unknown_embedding
+    )
+
+
+    # ------------------------------
+    # GET REGISTERED USERS
+    # ------------------------------
+
+    db = get_db()
+
+
+    users = db.execute(
+        """
+        SELECT
+            id,
+            full_name,
+            username,
+            email,
+            phone,
+            face_embedding
+        FROM users
+        WHERE face_embedding IS NOT NULL
+        """
+    ).fetchall()
+
+
+    # ------------------------------
+    # COMPARE FACES
+    # ------------------------------
+
+    for user in users:
+
+        try:
+
+            stored_embedding = json.loads(
+                user["face_embedding"]
+            )
+
+
+            known_encoding = np.array(
+                stored_embedding
+            )
+
+
+            distance = face_recognition.face_distance(
+                [known_encoding],
+                unknown_encoding
+            )[0]
+
+
+            print(
+                f"Face distance for {user['username']}: {distance:.4f}"
+            )
+
+
+            # Lower distance = stronger match
+
+            if distance < 0.50:
+
+                db.close()
+
+
+                return jsonify({
+
+                    "success": True,
+
+                    "message": "Face recognized successfully.",
+
+                    "user": {
+
+                        "id": user["id"],
+
+                        "full_name": user["full_name"],
+
+                        "username": user["username"],
+
+                        "email": user["email"],
+
+                        "phone": user["phone"]
+                    }
+
+                })
+
+
+        except Exception as error:
+
+            print(
+                f"Could not compare user {user['id']}:",
+                error
+            )
+
+
+    db.close()
+
+
+    return jsonify({
+
+        "success": False,
+
+        "message": "Face not recognized. Please try again."
+
+    }), 401
+
+
+# ==================================================
+# START SERVER
+# ==================================================
+
+if __name__ == "__main__":
+
+    print()
+
+    print("=" * 50)
+
+    print(" AURA BACKEND")
+
+    print(" Real Face Recognition Enabled")
+
+    print(" Running on http://127.0.0.1:5000")
+
+    print("=" * 50)
+
+    print()
+
+
+    app.run(
+
+        host="127.0.0.1",
+
+        port=5000,
+
+        debug=False
+    )
+

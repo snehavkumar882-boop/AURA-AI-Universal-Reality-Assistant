@@ -1271,7 +1271,7 @@ def aura_voice_command():
         vision_manager=vision_manager
     )
 
-    if getattr(vision_manager, "announcement_engine", None) and response_text:
+    if getattr(vision_manager, "announcement_engine", None) and response_text and cmd not in ("START", "STOP"):
         vision_manager.announcement_engine.announce(response_text, priority="USER_QUERY")
 
     return jsonify({
@@ -1355,22 +1355,29 @@ def video_feed():
     methods=["GET"]
 )
 def sign_language_video_feed():
-    # Reuse an existing Navigation camera session, or start the
-    # shared vision manager without enabling spoken navigation.
+    frames = request.args.get("frames", None)
+    max_frames = int(frames) if frames and frames.isdigit() else None
+
+    # Reuse an existing camera session, or start the shared vision manager without spoken navigation
     if vision_manager.status not in ("ONLINE", "STARTING"):
-        ok, message = vision_manager.start(navigation=False)
-        if not ok:
-            return jsonify({
-                "success": False,
-                "status": "CAMERA_UNAVAILABLE",
-                "message": message
-            }), 503
+        vision_manager.start(navigation=False)
 
     def generate():
+        count = 0
         while True:
+            if max_frames is not None and count >= max_frames:
+                break
+
             frame = _isl_frame()
-            if frame is None:
-                time.sleep(0.1)
+            if frame is None or vision_manager.status != "ONLINE":
+                standby_bytes = vision_manager.get_latest_frame_jpeg()
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n"
+                    + standby_bytes + b"\r\n"
+                )
+                count += 1
+                time.sleep(0.08)
                 continue
 
             try:
@@ -1380,7 +1387,14 @@ def sign_language_video_feed():
                     )
 
                 if annotated is None:
-                    time.sleep(0.1)
+                    standby_bytes = vision_manager.get_latest_frame_jpeg()
+                    yield (
+                        b"--frame\r\n"
+                        b"Content-Type: image/jpeg\r\n\r\n"
+                        + standby_bytes + b"\r\n"
+                    )
+                    count += 1
+                    time.sleep(0.08)
                     continue
 
                 ok, encoded = __import__("cv2").imencode(
@@ -1395,13 +1409,14 @@ def sign_language_video_feed():
                     b"Content-Type: image/jpeg\r\n\r\n"
                     + encoded.tobytes() + b"\r\n"
                 )
+                count += 1
             except GeneratorExit:
                 raise
             except Exception as exc:
                 print("[AURA ISL ERROR]", exc)
-                time.sleep(0.2)
+                time.sleep(0.1)
 
-            time.sleep(0.1)
+            time.sleep(0.04)
 
     return Response(
         generate(),
@@ -1517,6 +1532,19 @@ def aura_sign_language():
         "continuous_translation_supported": False,
         "prerequisites": "Pretrained sequence model required for continuous sentence translation",
         "status": "READY"
+    }), 200
+
+
+@app.route(
+    "/api/aura/sign-language/clear",
+    methods=["POST"]
+)
+def aura_sign_language_clear():
+    with isl_processing_lock:
+        isl_engine.clear()
+    return jsonify({
+        "success": True,
+        "message": "Sign language sentence cleared."
     }), 200
 
 

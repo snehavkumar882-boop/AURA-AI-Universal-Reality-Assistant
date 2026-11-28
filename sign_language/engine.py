@@ -146,7 +146,7 @@ class SignLanguageEngine:
             "methodology": "Rule-based geometric heuristics on synthetic contour landmarks (academic prototype; not validated anatomical landmarks)",
             "supported_signs": [
                 "HELLO", "YES", "STOP", "WATER", "OK",
-                "POINTING", "V", "L", "Y", "FIST", "C"
+                "POINTING", "V", "L", "Y", "FIST", "C", "I LOVE YOU"
             ]
         }
 

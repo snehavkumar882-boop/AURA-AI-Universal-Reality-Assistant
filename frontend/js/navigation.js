@@ -103,18 +103,14 @@ document.addEventListener("DOMContentLoaded", function () {
         if (liveAriaRegion) liveAriaRegion.textContent = text;
     }
 
-    // Spoken feedback through browser Web Speech API as instant local fallback
+    // Screen reader announcement and backend AuraTTS voice
     function speakLocally(text) {
         if (!text) return;
-        // Screen reader announcement
         if (liveAriaRegion) {
             liveAriaRegion.textContent = text;
         }
-        if ("speechSynthesis" in window) {
-            window.speechSynthesis.cancel();
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.rate = 1.1;
-            window.speechSynthesis.speak(utterance);
+        if (window.__auraVoiceGateway && typeof window.__auraVoiceGateway.say === "function") {
+            window.__auraVoiceGateway.say(text);
         }
     }
 
@@ -190,40 +186,9 @@ document.addEventListener("DOMContentLoaded", function () {
     // ========================================================
     function handleVoiceQuery() {
         initAudioContext();
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-        if (SpeechRecognition) {
-            speakLocally("Listening for your command.");
-            const recognizer = new SpeechRecognition();
-            recognizer.lang = "en-US";
-            recognizer.interimResults = false;
-            recognizer.maxAlternatives = 1;
-
-            recognizer.onstart = function () {
-                voiceQueryBtn.style.borderColor = "var(--color-accent)";
-            };
-
-            recognizer.onresult = async function (event) {
-                const transcript = event.results[0][0].transcript;
-                console.log("Recognized query:", transcript);
-                voiceQueryBtn.style.borderColor = "";
-                await sendVoiceCommand(transcript);
-            };
-
-            recognizer.onerror = function (e) {
-                console.warn("Speech recognition error:", e);
-                voiceQueryBtn.style.borderColor = "";
-                speakLocally("Speech recognition could not hear you. Please try again.");
-            };
-
-            recognizer.start();
-        } else {
-            // Text prompt fallback for testing without WebSpeech mic permissions
-            const text = prompt("AURA Voice Command (e.g. 'what is ahead', 'status', 'surroundings'):");
-            if (text) {
-                sendVoiceCommand(text);
-            }
-        }
+        speakLocally("Listening for your command.");
+        voiceQueryBtn.style.borderColor = "var(--color-accent)";
+        setTimeout(() => { voiceQueryBtn.style.borderColor = ""; }, 3000);
     }
 
     async function sendVoiceCommand(transcript) {
@@ -287,11 +252,26 @@ document.addEventListener("DOMContentLoaded", function () {
             if (!res.ok) return;
             const state = await res.json();
 
+            // Single source of truth state synchronisation
+            const isOnline = state.status === "ONLINE";
+            const navActive = isOnline && !!state.navigation_active;
+            if (isNavActive !== navActive) {
+                isNavActive = navActive;
+                updateUINavActive(navActive);
+                if (navActive && cameraBody.classList.contains("expanded")) {
+                    attachCameraStream();
+                } else if (!navActive && cameraFeed) {
+                    cameraFeed.src = "";
+                }
+            }
+
             // Status indicator
-            if (state.status === "ONLINE") {
+            if (isOnline) {
                 updateUIStatus("online", "Vision Pipeline Active", `Tracking ${state.object_count || 0} objects · Safety: ${state.overall_safety || "NORMAL"}`);
             } else if (state.status === "ERROR") {
                 updateUIStatus("error", "Hardware / Permission Error", state.error || "Camera error");
+            } else {
+                updateUIStatus("offline", "Navigation Standby", "Press Spacebar to activate real-time navigation");
             }
 
             // Sync announcement
@@ -447,9 +427,7 @@ document.addEventListener("DOMContentLoaded", function () {
     describeBtn.addEventListener("click", describeSurroundings);
     toggleCameraBtn.addEventListener("click", toggleCameraSection);
 
-    // Initial greeting
-    setTimeout(() => {
-        speakLocally("AURA ready. Tap anywhere or press Space to start. Press H for help.");
-        startStatePolling();
-    }, 400);
+    // Initialize state telemetry
+    announceOnly("AURA Navigation ready. Press Space or say start to begin navigation.");
+    startStatePolling();
 });

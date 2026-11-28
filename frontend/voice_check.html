@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA — Voice Routing Latency & Real-Microphone Check</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 24px;
+            max-width: 720px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+        h1 { color: #38bdf8; font-size: 24px; margin-bottom: 8px; }
+        .card {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 16px;
+            border: 1px solid #334155;
+        }
+        button {
+            background: #0284c7;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 12px;
+        }
+        button:hover { background: #0369a1; }
+        .log-box {
+            background: #090d16;
+            border-radius: 8px;
+            padding: 14px;
+            font-family: monospace;
+            font-size: 13px;
+            max-height: 240px;
+            overflow-y: auto;
+            margin-top: 14px;
+            border: 1px solid #1e293b;
+        }
+        .metric {
+            font-size: 28px;
+            font-weight: 700;
+            color: #4ade80;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>AURA Voice Check (Real-Microphone & Latency Tester)</h1>
+    <p>This utility verifies real microphone speech recognition, measures utterance-to-routing latency in milliseconds, and validates classification of "visually impaired" vs "deaf".</p>
+
+    <div class="card">
+        <h3>Step 1: Test Speech Recognition</h3>
+        <button id="startCheckBtn">🎙 Start 30-Second Microphone Check</button>
+        <div id="statusText" style="margin-top: 10px; color: #94a3b8;">Click the button and say: "visually impaired" or "deaf".</div>
+
+        <div class="metric" id="latencyDisplay">Latency: -- ms</div>
+        <div id="routeDisplay" style="font-weight: 600; color: #fbbf24;">Route: Awaiting input</div>
+
+        <h4>Event Log:</h4>
+        <div class="log-box" id="logBox">Awaiting start...</div>
+    </div>
+
+    <script>
+        const logBox = document.getElementById("logBox");
+        const statusText = document.getElementById("statusText");
+        const latencyDisplay = document.getElementById("latencyDisplay");
+        const routeDisplay = document.getElementById("routeDisplay");
+        const startCheckBtn = document.getElementById("startCheckBtn");
+
+        function log(msg) {
+            const time = new Date().toISOString().substring(11, 23);
+            logBox.innerHTML += `<div>[${time}] ${msg}</div>`;
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim();
+        function classify(text) {
+            const t = norm(text);
+            if (/\b(deaf|hearing|mute|dumb|speech|speak|speaking|sign)\b/.test(t)) return "deaf";
+            if (/(can'?t|cannot|unable to|don'?t) see/.test(t)) return "blind";
+            if (/\b(visual|visually|visually impaired|blind|vision|yes|yeah|yep)\b/.test(t)) return "blind";
+            return null;
+        }
+
+        startCheckBtn.addEventListener("click", () => {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) {
+                log("ERROR: SpeechRecognition not supported in this browser. Use Chrome.");
+                return;
+            }
+
+            const rec = new SR();
+            rec.lang = "en-IN";
+            rec.continuous = true;
+            rec.interimResults = true;
+            rec.maxAlternatives = 3;
+
+            let speechStartTime = 0;
+
+            rec.onspeechstart = () => {
+                speechStartTime = performance.now();
+                statusText.textContent = "Listening to speech...";
+                log("Speech started detected by microphone engine.");
+            };
+
+            rec.onresult = (e) => {
+                const now = performance.now();
+                for (let i = e.resultIndex; i < e.results.length; i++) {
+                    const res = e.results[i];
+                    const transcript = res[0].transcript.trim();
+                    log(`Recognized (${res.isFinal ? "FINAL" : "INTERIM"}): "${transcript}"`);
+
+                    const matched = classify(transcript);
+                    if (matched) {
+                        const elapsed = speechStartTime > 0 ? Math.round(now - speechStartTime) : 0;
+                        latencyDisplay.textContent = `Latency: ${elapsed} ms`;
+                        routeDisplay.textContent = `Route: Classified as '${matched}' -> ${matched === "blind" ? "navigation.html" : "communication.html"}`;
+                        log(`MATCH: Classified '${transcript}' as '${matched}' in ${elapsed} ms! Target <= 2000ms: ${elapsed <= 2000 ? "PASS" : "EXCEEDED"}`);
+                        statusText.textContent = "Test complete!";
+                        rec.stop();
+                        return;
+                    }
+                }
+            };
+
+            rec.onerror = (e) => {
+                log("ERROR: " + e.error);
+                statusText.textContent = "Error: " + e.error;
+            };
+
+            rec.onend = () => {
+                log("Recognition ended.");
+            };
+
+            rec.start();
+            log("Microphone listening started. Please speak now...");
+            statusText.textContent = "Listening... say 'visually impaired' or 'deaf'.";
+        });
+    </script>
+</body>
+</html>
